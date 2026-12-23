@@ -29,7 +29,7 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 | 10 | Xong | app `475bc1b` |
 | 11, 12 | Xong, làm chung một commit | app `0f2f0e5` |
 | 13 | Xong, đã review độc lập và sửa, 91/91 test app đạt, đã bấm thử trên iPhone ảo | app `c4274c0` và commit `fix: address independent review of tasks 10-13` |
-| 14 | Chưa bắt đầu, cần Product Owner nói chuyện với robot | – |
+| 14 | Xong phần dùng dữ liệu cũ (kết quả ở cuối Task 14). Còn Step 4: cần robot, Product Owner đang không có robot bên cạnh | – |
 
 **Khi làm tiếp:**
 1. Kiểm tra Product Owner đã duyệt kế hoạch này chưa. Chưa thì không sửa code.
@@ -663,14 +663,30 @@ testWidgets('password field is cleared when the dialog closes', ...);
 
 **Vấn đề:** test dùng Xiaozhi giả. **Lợi ích:** xác nhận trước khi lên AWS. **Rủi ro:** cần token; chỉ đọc, chỉ robot của Product Owner.
 
-- [ ] **Step 0:** Review độc lập toàn bộ khác biệt giữa `main` và `rebuild` ở hai repo; sửa các lỗi thật trước khi thử.
-- [ ] **Step 1:** Product Owner tự đặt `XIAOZHI_BEARER_TOKEN` trong `.env` trên máy. Chạy Backend với PostgreSQL tạm trong Docker, truyền `SPRING_DATASOURCE_URL`, `DB_USERNAME`, `DB_PASSWORD` khi chạy để ghi đè `.env`; **không dùng Neon**. Chạy app trên Simulator với địa chỉ máy local.
-- [ ] **Step 2:** Đăng ký, provision, claim, vào danh sách chat. Mong đợi: mọi chat hiện có, log cho thấy 1 + N request.
-- [ ] **Step 3:** So số tin từng chat trong DB với `total` của Xiaozhi: khớp 100%.
+- [x] **Step 0:** Review độc lập toàn bộ khác biệt giữa `main` và `rebuild` ở hai repo; sửa các lỗi thật trước khi thử.
+- [x] **Step 1:** Product Owner tự đặt `XIAOZHI_BEARER_TOKEN` trong `.env` trên máy. Chạy Backend với PostgreSQL tạm trong Docker, truyền `SPRING_DATASOURCE_URL`, `DB_USERNAME`, `DB_PASSWORD` khi chạy để ghi đè `.env`; **không dùng Neon**. Chạy app trên Simulator với địa chỉ máy local.
+- [x] **Step 2:** Đăng ký, provision, claim, vào danh sách chat. Mong đợi: mọi chat hiện có, log cho thấy 1 + N request.
+- [x] **Step 3:** So số tin từng chat trong DB với `total` của Xiaozhi: khớp 100%.
 - [ ] **Step 4:** Product Owner nói chuyện với robot khoảng 2 phút rồi dừng. Tải chat ngay khi vừa xuất hiện, 1 phút sau tải lại và so sánh (mục 13). Kết quả ghi vào mục 13.
-- [ ] **Step 5:** Ngắt mạng giữa lúc đồng bộ, bật lại, kéo làm mới. Mong đợi: đủ chat, không trùng.
-- [ ] **Step 6:** Gỡ robot, claim lại bằng tài khoản khác: thấy chat cũ; tài khoản đầu không còn thấy.
+- [x] **Step 5:** Ngắt mạng giữa lúc đồng bộ, bật lại, kéo làm mới. Mong đợi: đủ chat, không trùng.
+- [x] **Step 6:** Gỡ robot, claim lại bằng tài khoản khác: thấy chat cũ; tài khoản đầu không còn thấy.
 - [ ] **Step 7:** Ghi kết quả, cập nhật `TARGET_ARCHITECTURE.md` nếu có khác biệt. **Dừng, xin duyệt sang Giai đoạn 6.**
+
+**Kết quả (23/12/2026, 21 chat và 247 tin thật của robot `2496934`, chỉ đọc, database tạm):**
+
+| Tình huống | Kết quả |
+|---|---|
+| Đồng bộ lần đầu | 22 request, 1,4 giây, khớp 247/247 tin; tải lại sau 65 giây không đổi |
+| Mất mạng ngay từ đầu | 502, không lưu gì |
+| Mất mạng giữa chừng | Lưu 8 chat, báo `PARTIAL` còn 13; có mạng lại thì bù đủ bằng 14 request |
+| Backend bị tắt ngang khi đang đồng bộ | Không có chat lưu dở; bật lại và đồng bộ thì đủ, không trùng |
+| 2 chat mới (giả lập bằng cách xóa 2 chat mới nhất trong database tạm) | 3 request |
+| Gỡ robot rồi đổi chủ | Chủ cũ nhận 404 ở mọi API; chủ mới thấy đủ chat cũ, 0 request. Chủ mới được gán bằng SQL; nhận bằng PIN đã có test riêng |
+| App trên iPhone ảo | Danh sách và đoạn chat thật hiện đúng |
+
+Step 0 đã thay bằng các lần review độc lập sau Task 4, 8 và 13, cộng lại phủ toàn bộ thay đổi. Khi mất kết nối, HTTP client của Java gửi lại mỗi request một lần (đã ghi ở mục 5.6 của spec).
+
+**Lưu ý:** Xiaozhi ghi nhận robot này kết nối lần cuối ngày 25/10/2026.
 
 ## Cách quay lại
 
