@@ -415,7 +415,9 @@ Tiền tố `/api/v1`, trừ `GET /health` nằm ở gốc. Lỗi trả theo `Pr
 | `POST /devices/provision` | `X-Admin-Secret` | Giữ nguyên |
 | `POST /devices/claim` | JWT | Chính chủ claim lại thì trả 200, không đổi gì (bấm lại sau khi mất mạng) |
 | `GET /devices` | JWT | Thêm `claimedAt` |
-| `POST /devices/{deviceId}/unclaim` | JWT + mật khẩu | Mới |
+| `POST /devices/{deviceId}/unclaim` | JWT + mật khẩu | `deleteHistory: true` xóa vĩnh viễn chat và trí nhớ, trả `{done, remaining}`, gọi lại đến khi `done`. Không có thì giữ dữ liệu, trả 204 |
+| `DELETE /devices/{deviceId}/chats/{chatId}` | JWT | Xóa một chat, cả trên Xiaozhi |
+| `POST /account/delete` | JWT + mật khẩu | Xóa tài khoản cùng dữ liệu của mọi robot, trả `{done, remaining}` |
 | `GET /devices/{deviceId}/chats?before=&size=30` | JWT | Thay `GET /logs/sessions` |
 | `POST /devices/{deviceId}/sync?auto=false` | JWT | Thay `POST /logs/sync-xiaozhi`. `auto=true` khi app tự gọi, áp dụng giới hạn 5 phút |
 | `GET /devices/{deviceId}/chats/{chatId}/messages?before=&size=50` | JWT | Thay `GET /logs`. Nếu chat chưa tải nội dung thì tải từ Xiaozhi trước (mục 5.3) |

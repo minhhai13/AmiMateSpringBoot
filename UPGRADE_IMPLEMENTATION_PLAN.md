@@ -1,6 +1,6 @@
 # Kế hoạch nâng cấp AmiMate
 
-Trạng thái: **Product Owner đã duyệt ngày 24/12/2026.** Phase 1 xong phần code, chưa đưa lên AWS. Phase 2 chưa bắt đầu.
+Trạng thái: **Product Owner đã duyệt ngày 24/12/2026. Cả hai phase đã code xong, chưa đưa lên AWS.** Product Owner muốn đưa lên một lần, xem mục Đưa lên AWS ở cuối.
 
 **Goal:** Làm đủ 7 mục trong [nangcapduan.md](nangcapduan.md): tài khoản an toàn có xác minh email, và người dùng tự xóa được dữ liệu của mình.
 
@@ -46,13 +46,13 @@ Cập nhật sau mỗi task.
 | 5 | 2 | Quên mật khẩu | Xong | `2ab5fc3` |
 | 6 | 3 | Khóa khi nhập sai mật khẩu | Xong | `2ab5fc3` |
 | 7 | 1, 2 | App cho Phase 1 | Xong | app `ebcb83e` |
-| 8 | – | Nghiệm thu Phase 1 | Xong Step 1–3, còn Step 4 (AWS, chờ Product Owner) | commit `fix: address independent review of phase 1` ở cả hai repo |
-| 9 | 6 | API xóa của Xiaozhi | Chưa làm | – |
-| 10 | 6 | Gỡ robot kèm xóa dữ liệu | Chưa làm | – |
-| 11 | 7 | Xóa một cuộc chat | Chưa làm | – |
-| 12 | 5 | Xóa tài khoản | Chưa làm | – |
-| 13 | 5, 6, 7 | App cho Phase 2 | Chưa làm | – |
-| 14 | – | Nghiệm thu Phase 2 | Chưa làm | – |
+| 8 | – | Nghiệm thu Phase 1 | Xong Step 1–3, AWS gộp với Phase 2 | commit `fix: address independent review of phase 1` ở cả hai repo |
+| 9 | 6 | API xóa của Xiaozhi | Xong | `df6679f` |
+| 10 | 6 | Gỡ robot kèm xóa dữ liệu | Xong | `df6679f` |
+| 11 | 7 | Xóa một cuộc chat | Xong | `df6679f` |
+| 12 | 5 | Xóa tài khoản | Xong | `df6679f` |
+| 13 | 5, 6, 7 | App cho Phase 2 | Xong | app `1f11d20` |
+| 14 | – | Nghiệm thu Phase 2 | Xong Step 1–3, còn AWS và thử thật | commit `fix: address independent review of phase 2` ở cả hai repo |
 
 **Khác với kế hoạch ban đầu** (theo kết quả review độc lập và khi làm):
 - Làm Task 3 trước, theo yêu cầu của Product Owner.
@@ -64,6 +64,18 @@ Cập nhật sau mỗi task.
 - Caddy chặn request trên 64 KB.
 
 **Kết quả Phase 1 (24/12/2026):** 176 test Backend và 103 test app đạt. Gửi thật một email qua Gmail thành công. Nâng cấp thử từ database của bản cũ: thêm cột và bảng được, `validate` chạy được, người đang đăng nhập không bị đăng xuất. Khai IP giả qua Caddy không vượt được giới hạn. Đã bấm thử đăng ký, quên mật khẩu trên iPhone ảo với hộp thư giả. Log không có email, mã hay mật khẩu. RAM 267 MB sau khi thử (máy Mac). **Chưa thử:** Android ảo với các màn hình mới, Neon, EC2.
+
+**Khác với kế hoạch ban đầu ở Phase 2:**
+- Mỗi lượt xóa tối đa 5 giây, cộng tối đa 3 giây chờ lượt đồng bộ đang chạy, để còn trong 15 giây chờ của app.
+- `remaining` là tổng số chat và mục trí nhớ; app ghi "còn N mục".
+- Kiểm tra lại chủ của robot **sau khi giữ được robot**, trước request xóa đầu tiên. Gỡ kiểu "Giữ lại" bị từ chối (409) khi robot đang được xóa từ điện thoại khác. Nhờ vậy không xóa nhầm dữ liệu của chủ mới.
+- Đặt lại mật khẩu trong lúc đang xóa tài khoản thì việc xóa bị dừng.
+- App không coi 401 hay 404 là "đã xóa xong", chỉ nói robot hoặc phiên đăng nhập không còn. Gặp 409 thì tự thử lại 3 lần.
+- Có thêm thao tác xóa cho trình đọc màn hình, ngoài nhấn giữ.
+
+**Kết quả Phase 2 (24/12/2026):** 210 test Backend và 121 test app đạt; 4 lỗi cố ý đều bị test bắt. Chạy cả hệ thống trên iPhone ảo với server Xiaozhi giả: xóa một chat; gỡ robot có 59 chat và 3 mục trí nhớ qua hai lượt, robot khác không bị ảnh hưởng; xóa tài khoản khi Xiaozhi mất kết nối thì mọi thứ còn nguyên, thử lại thì xóa hết. Log không có email, mật khẩu, token hay nội dung chat. RAM 312 MB trong giới hạn 512 MB.
+
+**Giới hạn đã biết:** cuộc trò chuyện **đang diễn ra** đúng lúc xóa sẽ được Xiaozhi tạo sau đó, nên chủ mới có thể thấy. **Chưa thử:** Xiaozhi thật (xóa qua Backend, giới hạn tần suất, trí nhớ có xuất hiện lại sau một đêm không), Android với các màn hình mới, Neon, EC2.
 
 **Cách làm:** tuần tự, viết test trước và thấy test hỏng rồi mới viết code, mỗi task một commit trên `rebuild`. Review độc lập ở Task 8 và 14.
 
@@ -369,6 +381,20 @@ Mất mạng sau khi đã xóa xong: gỡ robot nhận 404, xóa chat nhận 404
 - [ ] **Step 5:** *(Hỏi Product Owner)* Thử thật ít tốn dữ liệu nhất: xóa **một** cuộc chat trên app với robot demo. Không thử xóa toàn bộ trên robot demo, trừ khi Product Owner muốn. Nếu có thử, hôm sau xem trí nhớ có tự xuất hiện lại không.
 
 ---
+
+## Đưa lên AWS (một lần cho cả hai phase)
+
+Thay cho Task 8 Step 4 và Task 14 Step 4. **Hỏi Product Owner trước từng bước có dấu (!).** Product Owner đã quyết định xóa sạch database và đăng ký lại robot, nên không cần nâng cấp dữ liệu cũ.
+
+1. Product Owner điền `MAIL_USERNAME`, `MAIL_PASSWORD` vào `backend.env`, và thay `JWT_SECRET` bằng giá trị mới. **Bắt buộc thay `JWT_SECRET`:** ID tài khoản bắt đầu lại từ 1, nên JWT cũ có thể trỏ nhầm sang tài khoản mới.
+2. Build image, chép lên máy chủ cùng `Caddyfile` mới. Giữ image cũ với tag khác để quay lại.
+3. (!) Dừng Backend. Tạo nhánh sao lưu trên Neon rồi xóa mọi bảng của `amimate_prod`.
+4. (!) Chạy một lần với `update` để tạo bảng, kiểm tra `/health`, rồi chạy lại với `validate`.
+5. Product Owner đăng ký lại robot (`provision`) và lưu PIN mới.
+6. Cài app mới lên iPhone. App cũ không đăng ký được với Backend mới.
+7. Kiểm tra: đăng ký bằng email thật, liên kết robot, đồng bộ chat, log không có dữ liệu riêng tư, RAM.
+8. (!) Thử xóa **một** cuộc chat trên app với robot demo.
+9. Merge `rebuild` vào `main`, sau khi Product Owner xác nhận Render đã tắt.
 
 ## Không nằm trong kế hoạch này
 
