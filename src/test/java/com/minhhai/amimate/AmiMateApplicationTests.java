@@ -1,10 +1,8 @@
 package com.minhhai.amimate;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class AmiMateApplicationTests {
+class AmiMateApplicationTests extends PostgresTestBase {
 
     @Test
     void contextLoads() {

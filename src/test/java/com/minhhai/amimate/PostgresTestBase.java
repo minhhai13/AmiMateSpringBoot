@@ -1,0 +1,57 @@
+package com.minhhai.amimate;
+
+import com.minhhai.amimate.security.JwtService;
+import com.minhhai.amimate.support.MutableClock;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/** Chạy toàn bộ ứng dụng trên PostgreSQL thật. Một container và một context dùng chung cho mọi lớp test. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(PostgresTestBase.TestClock.class)
+public abstract class PostgresTestBase {
+    @ServiceConnection
+    protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
+
+    static {
+        POSTGRES.start();
+    }
+
+    @TestConfiguration
+    static class TestClock {
+        @Bean
+        @Primary
+        MutableClock mutableClock() {
+            return new MutableClock();
+        }
+    }
+
+    @Autowired protected MockMvc mvc;
+    @Autowired protected JdbcTemplate jdbc;
+    @Autowired protected MutableClock clock;
+    @Autowired private JwtService jwtService;
+
+    protected String bearer(long userId) {
+        return "Bearer " + jwtService.generate(userId);
+    }
+
+    @BeforeEach
+    protected void clearDb() {
+        clock.reset();
+        String tables = String.join(", ", jdbc.queryForList(
+                "select quote_ident(tablename) from pg_tables where schemaname = 'public'", String.class));
+        jdbc.execute("truncate table " + tables + " restart identity cascade");
+    }
+}
