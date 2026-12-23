@@ -1,5 +1,7 @@
 package com.minhhai.amimate.controller;
 
+import com.minhhai.amimate.dto.request.ClaimDeviceRequest;
+import com.minhhai.amimate.dto.request.UnclaimDeviceRequest;
 import com.minhhai.amimate.dto.request.ProvisionDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
 import com.minhhai.amimate.dto.response.DeviceResponse;
@@ -35,6 +37,18 @@ public class DeviceController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(deviceService.provision(req.agentId(), req.name()));
+    }
+
+    @PostMapping("/claim")
+    public DeviceResponse claim(@AuthenticationPrincipal Long userId, @Valid @RequestBody ClaimDeviceRequest req) {
+        return deviceService.claimDevice(userId, req);
+    }
+
+    @PostMapping("/{deviceId}/unclaim")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unclaim(@AuthenticationPrincipal Long userId, @PathVariable long deviceId,
+                        @Valid @RequestBody UnclaimDeviceRequest req) {
+        deviceService.unclaim(userId, deviceId, req.password());
     }
 
     @GetMapping

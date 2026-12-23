@@ -1,29 +1,42 @@
 package com.minhhai.amimate.service;
 
+import com.minhhai.amimate.dto.request.ClaimDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
 import com.minhhai.amimate.dto.response.DeviceResponse;
 import com.minhhai.amimate.entity.Device;
 import com.minhhai.amimate.exception.ApiException;
+import com.minhhai.amimate.exception.WrongPinException;
 import com.minhhai.amimate.repository.DeviceRepository;
+import com.minhhai.amimate.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class DeviceService {
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MAX_WRONG_PINS = 5;
+    private static final Duration PIN_LOCK = Duration.ofMinutes(15);
 
     private final DeviceRepository devices;
+    private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final Clock clock;
 
-    public DeviceService(DeviceRepository devices, PasswordEncoder encoder) {
+    public DeviceService(DeviceRepository devices, UserRepository users, PasswordEncoder encoder, Clock clock) {
         this.devices = devices;
+        this.users = users;
         this.encoder = encoder;
+        this.clock = clock;
     }
 
     /**
@@ -51,6 +64,54 @@ public class DeviceService {
         return new DeviceProvisionedResponse(device.getAgentId().toString(), device.getName(), rawPin);
     }
 
+    /**
+     * Sai PIN vẫn phải lưu số lần sai, nên WrongPinException không được hoàn tác transaction.
+     * Không gọi hàm này từ bên trong một transaction khác: transaction ngoài sẽ hoàn tác số đếm.
+     */
+    @Transactional(noRollbackFor = WrongPinException.class)
+    public DeviceResponse claimDevice(long userId, ClaimDeviceRequest req) {
+        Device device = devices.findByAgentIdForUpdate(Long.valueOf(req.deviceId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị này trong hệ thống"));
+        if (device.getOwner() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "Robot này đã được liên kết với tài khoản khác");
+        }
+
+        Instant now = clock.instant();
+        if (device.getPinLockedUntil() != null) {
+            if (now.isBefore(device.getPinLockedUntil())) {
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Nhập sai PIN quá nhiều lần. Vui lòng thử lại sau 15 phút.");
+            }
+            clearWrongPins(device);
+        }
+
+        if (!encoder.matches(req.pinCode(), device.getPinHash())) {
+            device.setFailedPinAttempts(device.getFailedPinAttempts() + 1);
+            if (device.getFailedPinAttempts() >= MAX_WRONG_PINS) {
+                device.setPinLockedUntil(now.plus(PIN_LOCK));
+            }
+            throw new WrongPinException();
+        }
+
+        clearWrongPins(device);
+        device.setOwner(users.getReferenceById(userId));
+        device.setClaimedAt(now);
+        return DeviceResponse.from(device);
+    }
+
+    /** Giữ nguyên PIN và lịch sử chat. Sai mật khẩu trả 400, vì app tự đăng xuất khi nhận 401. */
+    @Transactional
+    public void unclaim(long userId, long agentId, String password) {
+        Device device = devices.findByAgentIdForUpdate(agentId)
+                .filter(d -> d.getOwner() != null && d.getOwner().getId() == userId)
+                .orElseThrow(DeviceService::notFound);
+        if (!encoder.matches(password, device.getOwner().getPasswordHash())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng");
+        }
+        device.setOwner(null);
+        device.setClaimedAt(null);
+    }
+
     public List<DeviceResponse> listMine(long userId) {
         return devices.findByOwner_IdOrderByCreatedAtDesc(userId).stream()
                 .map(DeviceResponse::from)
@@ -63,8 +124,16 @@ public class DeviceService {
 
     /** Không tồn tại và không phải của mình đều trả 404, để không lộ robot nào có thật. */
     public Device requireOwned(long userId, long agentId) {
-        return findOwned(userId, agentId).orElseThrow(() ->
-                new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị hoặc bạn không có quyền truy cập"));
+        return findOwned(userId, agentId).orElseThrow(DeviceService::notFound);
+    }
+
+    private static void clearWrongPins(Device device) {
+        device.setFailedPinAttempts(0);
+        device.setPinLockedUntil(null);
+    }
+
+    private static ApiException notFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị hoặc bạn không có quyền truy cập");
     }
 
     private static ApiException alreadyProvisioned() {

@@ -17,7 +17,11 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 | Task | Trạng thái | Commit |
 |---|---|---|
 | 0 | Xong. Tag `before-rebuild` ở cả hai repo, app 46/46 | Backend `55b0530`, app `e8a8c3f` |
-| 1–14 | Chưa bắt đầu | – |
+| 1 | Xong | `0429b35` |
+| 2 | Xong | `6a13ace` |
+| 3 | Xong | `feat!: new schema…` |
+| 4 | Xong, 43/43 test Backend đạt | `feat: atomic claim…` |
+| 5–14 | Chưa bắt đầu | – |
 
 **Khi làm tiếp:**
 1. Kiểm tra Product Owner đã duyệt kế hoạch này chưa. Chưa thì không sửa code.
@@ -130,8 +134,8 @@ Gốc: `src/main/java/com/minhhai/amimate/`.
 - `MutableClock extends Clock`: giờ thật cộng độ lệch, `void advance(Duration d)`; thay bean `Clock` trong test để thử các mốc 3 giây, 10 giây, 60 giây, 5 phút, 15 phút mà không phải chờ.
 - `AdminSecretVerifier(String secret)`, `boolean matches(String candidate)`; bean `Clock`.
 
-- [ ] **Step 1:** Thêm dependency phạm vi test: `spring-boot-starter-webmvc-test`, `spring-boot-testcontainers`, `org.testcontainers:testcontainers-postgresql`, `org.testcontainers:testcontainers-junit-jupiter` (phiên bản do Spring Boot quản lý). Image `postgres:17-alpine`. `application-test.properties` chứa giá trị giả cho JWT, admin secret, mật khẩu DB và token Xiaozhi, để test **không đọc `.env`** và không bao giờ nối tới database thật.
-- [ ] **Step 2: Viết test thất bại**
+- [x] **Step 1:** Thêm dependency phạm vi test: `spring-boot-starter-webmvc-test`, `spring-boot-testcontainers`, `org.testcontainers:testcontainers-postgresql`, `org.testcontainers:testcontainers-junit-jupiter` (phiên bản do Spring Boot quản lý). Image `postgres:17-alpine`. `application-test.properties` chứa giá trị giả cho JWT, admin secret, mật khẩu DB và token Xiaozhi, để test **không đọc `.env`** và không bao giờ nối tới database thật.
+- [x] **Step 2: Viết test thất bại**
 
 ```java
 // AdminSecretVerifierTest
@@ -146,14 +150,14 @@ mvc.perform(get("/api/v1/khong-ton-tai").header("Authorization", bearer(1))).and
 mvc.perform(get("/api/v1/devices")).andExpect(status().isUnauthorized());
 ```
 
-- [ ] **Step 3:** Chạy `./mvnw test -Dtest='AdminSecretVerifierTest,HttpBasicsTest'`. Mong đợi: FAIL.
-- [ ] **Step 4:** Cài đặt.
+- [x] **Step 3:** Chạy `./mvnw test -Dtest='AdminSecretVerifierTest,HttpBasicsTest'`. Mong đợi: FAIL.
+- [x] **Step 4:** Cài đặt.
   - `GET /health` trả `{"status":"UP"}`, không gọi repository nào.
   - `SecurityConfig`: cho phép `/health` và dispatcher `ERROR`; `anyRequest().authenticated()` thay `denyAll()`.
   - `DeviceController` dùng `AdminSecretVerifier`.
   - `application.properties`: bỏ dòng `preferred_instant_jdbc_type`; bỏ mật khẩu DB mặc định; `spring.http.clients.connect-timeout=2s`, `read-timeout=4s`; `xiaozhi.sync.cooldown-seconds` mặc định 10; thêm nhóm Hikari và Tomcat đúng như mục 11.
-- [ ] **Step 5:** Chạy `./mvnw test`. Mong đợi: PASS toàn bộ, gồm `AmiMateApplicationTests` trước đây chưa chạy được.
-- [ ] **Step 6:** `ADMIN_SECRET` trong `.env` đã đổi tên xong. Commit `test: run backend tests on PostgreSQL; harden startup config`.
+- [x] **Step 5:** Chạy `./mvnw test`. Mong đợi: PASS toàn bộ, gồm `AmiMateApplicationTests` trước đây chưa chạy được.
+- [x] **Step 6:** `ADMIN_SECRET` trong `.env` đã đổi tên xong. Commit `test: run backend tests on PostgreSQL; harden startup config`.
 
 ---
 
@@ -163,7 +167,7 @@ mvc.perform(get("/api/v1/devices")).andExpect(status().isUnauthorized());
 
 **Files:** Modify `service/AuthService.java`; Test `service/AuthApiTest.java`
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```java
 void password_over_72_bytes_returns_400()          // "ế".repeat(30) → 400, không phải 500
@@ -172,9 +176,9 @@ void twenty_simultaneous_registrations_same_email() // đúng 1 mã 201, 19 mã 
 void wrong_password_returns_401()
 ```
 
-- [ ] **Step 2:** Chạy `./mvnw test -Dtest=AuthApiTest`. Mong đợi: test mật khẩu quá 72 byte và test đăng ký cùng lúc FAIL.
-- [ ] **Step 3:** Trong `register`: đếm byte UTF-8, quá 72 ném `ApiException(400, "Mật khẩu quá dài")`; `saveAndFlush` và đổi `DataIntegrityViolationException` thành 409 "Email đã được đăng ký".
-- [ ] **Step 4:** Chạy lại, mong đợi PASS. Commit `fix: registration returns 400/409 instead of 500`.
+- [x] **Step 2:** Chạy `./mvnw test -Dtest=AuthApiTest`. Mong đợi: test mật khẩu quá 72 byte và test đăng ký cùng lúc FAIL.
+- [x] **Step 3:** Trong `register`: đếm byte UTF-8, quá 72 ném `ApiException(400, "Mật khẩu quá dài")`; `saveAndFlush` và đổi `DataIntegrityViolationException` thành 409 "Email đã được đăng ký".
+- [x] **Step 4:** Chạy lại, mong đợi PASS. Commit `fix: registration returns 400/409 instead of 500`.
 
 ---
 
@@ -195,7 +199,7 @@ void wrong_password_returns_401()
 - `DeviceResponse(String deviceId, String name, Instant createdAt, Instant claimedAt)`
 - `Optional<Device> DeviceService.findOwned(long userId, long agentId)` và `Device requireOwned(long userId, long agentId)` (404 nếu không phải của mình)
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```java
 // SchemaTest: đọc information_schema và pg_indexes của container
@@ -213,9 +217,9 @@ void wrong_or_missing_admin_secret_returns_403()
 void device_id_in_json_is_a_string()
 ```
 
-- [ ] **Step 2:** Chạy `./mvnw test -Dtest='SchemaTest,ProvisionApiTest'`. Mong đợi: FAIL.
-- [ ] **Step 3:** Viết entity theo bảng ở mục 7, quan hệ `@ManyToOne(fetch = LAZY)`. Đổi pattern trong `ProvisionDeviceRequest` và `ClaimDeviceRequest` thành `^\d{1,18}$`. PIN băm bằng `PasswordEncoder`. Xóa các file ở danh sách Delete; claim tạm bỏ đến Task 4.
-- [ ] **Step 4:** Chạy `./mvnw test`, mong đợi PASS. Commit `feat!: new schema for devices, chats and messages`.
+- [x] **Step 2:** Chạy `./mvnw test -Dtest='SchemaTest,ProvisionApiTest'`. Mong đợi: FAIL.
+- [x] **Step 3:** Viết entity theo bảng ở mục 7, quan hệ `@ManyToOne(fetch = LAZY)`. Đổi pattern trong `ProvisionDeviceRequest` và `ClaimDeviceRequest` thành `^\d{1,18}$`. PIN băm bằng `PasswordEncoder`. Xóa các file ở danh sách Delete; claim tạm bỏ đến Task 4.
+- [x] **Step 4:** Chạy `./mvnw test`, mong đợi PASS. Commit `feat!: new schema for devices, chats and messages`.
 
 ---
 
@@ -230,7 +234,7 @@ void device_id_in_json_is_a_string()
 - `DeviceService.claimDevice(long userId, ClaimDeviceRequest req)`; `DeviceService.unclaim(long userId, long agentId, String password)`
 - `POST /api/v1/devices/{deviceId}/unclaim`, body `{"password":"..."}`, thành công trả 204
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```java
 // ClaimApiTest
@@ -251,10 +255,10 @@ void device_can_be_claimed_again_with_same_pin()
 void unclaim_and_claim_at_once_leave_a_consistent_owner()   // owner và claimed_at cùng có hoặc cùng rỗng
 ```
 
-- [ ] **Step 2:** Chạy `./mvnw test -Dtest='ClaimApiTest,UnclaimApiTest'`. Mong đợi: FAIL.
-- [ ] **Step 3:** `claimDevice` có `@Transactional(noRollbackFor = WrongPinException.class)`, thứ tự: khóa dòng → 404 → đã có chủ 409 → đang khóa 429 → so PIN. Lần sai thứ 5 đặt `pinLockedUntil = now + 15 phút`. `WrongPinException extends ApiException`, mã 400. Dùng bean `Clock` cho thời gian. `unclaim` cũng khóa dòng bằng `findByAgentIdForUpdate`.
-- [ ] **Step 4:** Chạy lại, mong đợi PASS. Sau đó tạm đổi về `@Transactional` thường, xác nhận `five_wrong_pins_then_locked` FAIL, rồi đổi lại.
-- [ ] **Step 5:** Commit `feat: atomic claim with persistent PIN lock, unclaim`. **Dừng, báo cáo Product Owner.**
+- [x] **Step 2:** Chạy `./mvnw test -Dtest='ClaimApiTest,UnclaimApiTest'`. Mong đợi: FAIL.
+- [x] **Step 3:** `claimDevice` có `@Transactional(noRollbackFor = WrongPinException.class)`, thứ tự: khóa dòng → 404 → đã có chủ 409 → đang khóa 429 → so PIN. Lần sai thứ 5 đặt `pinLockedUntil = now + 15 phút`. `WrongPinException extends ApiException`, mã 400. Dùng bean `Clock` cho thời gian. `unclaim` cũng khóa dòng bằng `findByAgentIdForUpdate`.
+- [x] **Step 4:** Chạy lại, mong đợi PASS. Sau đó tạm đổi về `@Transactional` thường, xác nhận `five_wrong_pins_then_locked` FAIL, rồi đổi lại.
+- [x] **Step 5:** Commit `feat: atomic claim with persistent PIN lock, unclaim`. **Dừng, báo cáo Product Owner.**
 
 ---
 
