@@ -9,7 +9,7 @@ Java 21, Spring Boot 4, PostgreSQL. Thiết kế chi tiết: [TARGET_ARCHITECTUR
 
 | Biến | Bắt buộc | Ý nghĩa |
 |---|---|---|
-| `SPRING_DATASOURCE_URL` | Trên server | Địa chỉ PostgreSQL đầy đủ, mẫu trong [deploy/.env.example](deploy/.env.example) |
+| `SPRING_DATASOURCE_URL` | Trên server | Địa chỉ PostgreSQL đầy đủ, mẫu trong [deploy/backend.env.example](deploy/backend.env.example) |
 | `DB_HOST`, `DB_PORT`, `DB_NAME` | Không | Dùng trên máy phát triển thay cho biến trên. Mặc định `localhost`, `5432`, `amimate_db` |
 | `DB_USERNAME`, `DB_PASSWORD` | `DB_PASSWORD` | Mặc định user `postgres`; mật khẩu không có mặc định |
 | `JWT_SECRET` | Có | Khóa ký JWT, dạng base64: `openssl rand -base64 48` |
@@ -59,6 +59,8 @@ Tiền tố `/api/v1`. Trừ đăng ký, đăng nhập và provision, mọi API 
    curl -X POST http://localhost:8080/api/v1/devices/provision -H "X-Admin-Secret: $ADMIN_SECRET" -H "Content-Type: application/json" -d '{"agentId":"2496934","name":"AmiMate"}'
    ```
 
+   Trên server thì thay `http://localhost:8080` bằng `https://<tên miền>`.
+
 3. Phụ huynh nhập `agentId` và PIN trong app.
 
 ## Đóng gói cho server
@@ -69,14 +71,39 @@ Image chạy bằng user thường, giới hạn RAM cho máy 1 GB. Máy Mac ph�
 docker build --platform linux/amd64 -t amimate-be .
 ```
 
-[deploy/](deploy/) chứa cấu hình chạy trên server: `compose.yaml` (Backend và Caddy), `Caddyfile` (HTTPS tự động), `.env.example`.
+Chuyển image lên server, ví dụ:
+
+```bash
+docker save amimate-be | gzip | ssh <server> 'gunzip | sudo docker load'
+```
+
+## Chạy trên server
+
+Chép thư mục [deploy/](deploy/) lên server, tạo `.env` và `backend.env` theo hai file mẫu. Cần Docker Compose 2.30
+trở lên. Các lệnh dưới chạy trong thư mục đó, cần `sudo` vì chỉ root đọc được `backend.env`.
+
+**Lần đầu, database còn trống:** cho phép tạo bảng đúng một lần.
+
+```bash
+sudo SPRING_JPA_HIBERNATE_DDL_AUTO=update docker compose up -d
+```
+
+Khi `https://<tên miền>/health` trả `UP`, chạy lại lệnh thường. Từ đó Backend chỉ kiểm tra bảng, không tự sửa:
+
+```bash
+sudo docker compose up -d
+```
 
 ## Đổi token Xiaozhi mỗi 7 ngày
 
-Sửa `XIAOZHI_BEARER_TOKEN` trong `.env` cạnh `compose.yaml`, rồi:
+Sửa `XIAOZHI_BEARER_TOKEN` trong `backend.env`, rồi:
 
 ```bash
-docker compose up -d backend
+sudo docker compose up -d backend
 ```
 
-Dán token liền một dòng, không có khoảng trắng. Khi khởi động, log cảnh báo nếu token thiếu, dán sai hoặc sắp hết hạn trong 24 giờ.
+Dán token liền một dòng, không có khoảng trắng. Khi khởi động, log cảnh báo nếu token thiếu, dán sai hoặc sắp hết hạn trong 24 giờ:
+
+```bash
+sudo docker compose logs --tail 50 backend
+```
