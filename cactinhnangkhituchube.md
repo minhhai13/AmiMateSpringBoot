@@ -13,14 +13,7 @@ Các việc chỉ làm khi AmiMate **tự xử lý hội thoại, không còn ph
 
 ## 2. Unclaim kèm xóa lịch sử chat
 
-- **Hiện tại:** unclaim (sắp làm) sẽ giữ nguyên lịch sử, nên người claim sau vẫn xem được chat cũ. Product Owner đã chấp nhận điều này khi dùng trong nhà.
-- **Mục tiêu:** chủ robot nhập mật khẩu để unclaim, toàn bộ lịch sử chat của robot bị xóa, chủ mới không xem được chat cũ.
-- **Vì sao chưa làm:** lịch sử gốc nằm ở Xiaozhi. Nếu chỉ xóa trong database của ta, lần đồng bộ sau sẽ tải lại.
-- **Lưu ý khi làm:**
-  - Xóa lịch sử và gỡ chủ phải thành công hoặc thất bại cùng nhau.
-  - Cảnh báo rõ là không thể khôi phục.
-  - Xóa cả trí nhớ của robot. Dữ liệu thật cho thấy robot hiện có thể tìm và đọc lại chat cũ qua công cụ `search_chat` và `read_chat` của Xiaozhi.
-- phụ thuộc: mục 1.
+Đã chuyển sang mục 6 của [nangcapduan.md](nangcapduan.md), vì Xiaozhi có API xóa chat và trí nhớ nên không cần chờ tự chủ Backend.
 
 ## 3. Trước khi bán thương mại
 

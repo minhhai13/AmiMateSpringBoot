@@ -2,7 +2,9 @@
 
 Các chức năng đã được Product Owner chốt là **làm sau**. Chưa triển khai mục nào.
 
-## ## 1. Xác minh email khi đăng ký
+Cách làm, thứ tự và tiến độ: [UPGRADE_IMPLEMENTATION_PLAN.md](UPGRADE_IMPLEMENTATION_PLAN.md).
+
+## 1. Xác minh email khi đăng ký
 
 - **Hiện tại:** Người dùng có thể đăng ký bằng email và mật khẩu mà không cần xác minh email. Hệ thống chưa đảm bảo email đăng ký thực sự thuộc quyền kiểm soát của người dùng.
 - **Mục tiêu:** Bắt buộc xác minh email trước khi tạo tài khoản chính thức. Chỉ những người dùng đã xác minh email thành công mới được đăng ký và sử dụng ứng dụng.
@@ -42,10 +44,66 @@ Các chức năng đã được Product Owner chốt là **làm sau**. Chưa tri
 
 - **Hiện tại:** không có. Người dùng chỉ hủy liên kết được robot; tài khoản và lịch sử chat vẫn còn.
 - **Mục tiêu:** người dùng tự xóa tài khoản ngay trong app, phải nhập lại mật khẩu.
-- **Khi nào cần:** trước khi đưa app lên App Store hoặc Google Play, vì cả hai yêu cầu app cho đăng ký thì cũng phải cho xóa tài khoản.
-- **Lưu ý khi làm:** trong cùng một transaction, hủy liên kết mọi robot rồi xóa tài khoản. JWT cũ phải hết hiệu lực. Màn hình xác nhận phải nói rõ dữ liệu nào bị xóa.
-- **Cần quyết định:** xóa luôn lịch sử chat, hay giữ lại theo robot.
-- **Phụ thuộc:** không phụ thuộc mục nào.
+- **Khi nào cần:** trước khi đưa app lên App Store hoặc Google Play, vì cả hai yêu cầu app cho đăng ký thì cũng phải cho xóa tài khoản. Google Play còn yêu cầu một trang web để xin xóa tài khoản.
+- **Đã chốt:** luôn xóa vĩnh viễn lịch sử chat và trí nhớ của mọi robot thuộc tài khoản, theo mục 6. Không có lựa chọn giữ lại.
+- **Lưu ý khi làm:** xóa sạch bên Xiaozhi cho mọi robot trước, theo mục 6. Sau đó, trong cùng một transaction: xóa chat trong database, hủy liên kết mọi robot rồi xóa tài khoản. Lỗi giữa chừng thì giữ nguyên tài khoản để người dùng thử lại. JWT cũ phải hết hiệu lực. Màn hình xác nhận phải nói rõ dữ liệu nào bị xóa.
+- **Phụ thuộc:** mục 6.
+
+## 6. Xóa lịch sử chat và trí nhớ của robot
+
+- **Hiện tại:** unclaim giữ nguyên lịch sử chat và trí nhớ, nên người liên kết sau xem được chat cũ, và robot có thể nhắc lại chuyện của chủ cũ.
+- **Đã chốt:**
+
+| Trường hợp | Chat và trí nhớ |
+|---|---|
+| Xóa tài khoản | Luôn xóa |
+| Unclaim | Người dùng chọn **xóa** hoặc **giữ lại**, chung cho cả chat và trí nhớ |
+
+- Xóa ở cả database của AmiMate và Xiaozhi, không khôi phục được. Mã PIN luôn được giữ để robot liên kết lại được.
+- Hộp thoại unclaim phải nói rõ: chọn xóa thì mất vĩnh viễn; chọn giữ thì người liên kết robot sau sẽ xem được chat cũ.
+
+**API Xiaozhi** (gốc `https://xiaozhi.me`, header `Authorization: Bearer <token>` như các API đang dùng). Product Owner đã gọi thử cả ba với robot thật ngày 23/12/2026 và đều hoạt động:
+
+| Việc | API |
+|---|---|
+| Lấy danh sách trí nhớ | `GET /api/agents/{agentId}/memories` |
+| Xóa một mục trí nhớ | `DELETE /api/agents/{agentId}/memories/{memoryId}` |
+| Xóa một chat | `DELETE /api/agents/{agentId}/chats/{chatId}` |
+
+`memoryId` là trường `id` của từng mục trong **cả hai** danh sách `data.profile` và `data.context`. Mỗi lần gọi chỉ xóa được một mục.
+
+- **Không dùng** `POST /api/agents/{agentId}/devices/delete` (Unlink): robot bị gỡ khỏi agent và phải gắn lại bằng mã 6 số.
+- **Cách làm đã chốt: xóa xong mới gỡ.** Không thêm cột, không cần thời gian chờ:
+  1. Người dùng nhập mật khẩu, chọn "Xóa". App hiện "Đang xóa…".
+  2. Backend xóa mọi chat, rồi mọi mục trí nhớ bên Xiaozhi.
+  3. Đọc lại hai danh sách từ Xiaozhi. Chỉ khi cả hai đã trống mới xóa chat trong database và hủy liên kết, trong cùng một transaction.
+  4. Lỗi giữa chừng thì robot **vẫn thuộc về chủ cũ**, app báo "Chưa xóa xong, vui lòng thử lại". Lần sau xóa tiếp phần còn lại.
+  - Chọn "Giữ lại" thì hủy liên kết ngay như hiện nay, không gọi Xiaozhi.
+- **Lưu ý khi làm:**
+  - Đây không phải API có tài liệu chính thức, chỉ đọc được từ mã trang web Xiaozhi, nên có thể thay đổi mà không báo.
+  - Lấy danh sách chat cần xóa từ Xiaozhi, không từ database, vì có thể có chat chưa đồng bộ.
+  - Robot có nhiều chat có thể không xóa kịp trong một request. Mỗi lần gọi có giới hạn thời gian và trả về số chat còn lại, app tự gọi tiếp.
+  - Không được đồng bộ robot trong lúc đang xóa. Chat đã bị xóa sẵn bên Xiaozhi thì coi là thành công.
+  - Token Xiaozhi hết hạn thì tạm thời không xóa được cho tới khi thay token.
+  - Các mục trí nhớ đã xem đều cập nhật khoảng 4 giờ sáng giờ Việt Nam, nên có thể Xiaozhi tổng hợp trí nhớ mỗi đêm (chưa xác nhận). Vì vậy xóa chat trước, trí nhớ sau; cần thử xem hôm sau trí nhớ có xuất hiện lại không.
+  - Chưa biết Xiaozhi xóa hẳn dữ liệu hay chỉ ẩn đi. Chính sách quyền riêng tư phải viết đúng điều đã biết.
+- **Cần quyết định:** hộp thoại unclaim chọn sẵn "xóa" hay bắt người dùng tự chọn. Đề xuất: không chọn sẵn.
+- **Phụ thuộc:** không phụ thuộc mục nào. Làm trước mục 5.
+
+## 7. Xóa một cuộc chat
+
+- **Hiện tại:** không có. Người dùng chỉ xem được chat.
+- **Mục tiêu:** ở danh sách chat, người dùng **nhấn giữ** một cuộc chat rồi chọn "Xóa cuộc trò chuyện".
+- **Yêu cầu:**
+  1. Hỏi lại trước khi xóa, nói rõ là không khôi phục được. Không cần nhập mật khẩu.
+  2. Xóa ở cả Xiaozhi và database: Xiaozhi trước, thành công rồi mới xóa trong database. Nếu chỉ xóa trong database, lần đồng bộ sau sẽ tải lại.
+  3. Lỗi thì cuộc chat vẫn còn trong danh sách, app báo lỗi để người dùng thử lại.
+  4. Chỉ chủ hiện tại của robot mới xóa được chat của robot đó.
+- **Lưu ý khi làm:**
+  - Dùng API xóa chat ở mục 6. Chat đã bị xóa sẵn bên Xiaozhi thì coi là thành công.
+  - Không để lượt đồng bộ đang chạy ghi lại cuộc chat vừa xóa.
+  - Chỉ xóa cuộc chat, **không xóa trí nhớ**, vì không biết mục trí nhớ nào đến từ cuộc chat nào. Robot có thể vẫn nhớ điều đã nói; hộp thoại xác nhận phải ghi điều này.
+- **Phụ thuộc:** phần gọi API xóa chat của mục 6.
 
 ## Điều kiện chung
 
