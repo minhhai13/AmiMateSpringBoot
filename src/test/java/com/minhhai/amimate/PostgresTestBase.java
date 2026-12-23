@@ -1,6 +1,7 @@
 package com.minhhai.amimate;
 
 import com.minhhai.amimate.security.JwtService;
+import com.minhhai.amimate.support.FakeXiaozhi;
 import com.minhhai.amimate.support.MutableClock;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,11 +40,18 @@ public abstract class PostgresTestBase {
         MutableClock mutableClock() {
             return new MutableClock();
         }
+
+        @Bean
+        @Primary
+        FakeXiaozhi fakeXiaozhi(MutableClock clock) {
+            return new FakeXiaozhi(clock);
+        }
     }
 
     @Autowired protected MockMvc mvc;
     @Autowired protected JdbcTemplate jdbc;
     @Autowired protected MutableClock clock;
+    @Autowired protected FakeXiaozhi xiaozhi;
     @Autowired private JwtService jwtService;
 
     protected String bearer(long userId) {
@@ -53,8 +61,10 @@ public abstract class PostgresTestBase {
     @BeforeEach
     protected void clearDb() {
         clock.reset();
+        xiaozhi.reset();
         String tables = String.join(", ", jdbc.queryForList(
                 "select quote_ident(tablename) from pg_tables where schemaname = 'public'", String.class));
-        jdbc.execute("truncate table " + tables + " restart identity cascade");
+        // Không đặt lại ID: giới hạn đồng bộ nằm trong RAM theo ID, dùng lại ID sẽ lẫn giữa các test.
+        jdbc.execute("truncate table " + tables + " cascade");
     }
 }

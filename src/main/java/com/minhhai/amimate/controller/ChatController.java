@@ -3,12 +3,15 @@ package com.minhhai.amimate.controller;
 import com.minhhai.amimate.dto.response.ChatResponse;
 import com.minhhai.amimate.dto.response.CursorPage;
 import com.minhhai.amimate.dto.response.MessageResponse;
+import com.minhhai.amimate.dto.response.SyncResponse;
 import com.minhhai.amimate.service.ChatQueryService;
+import com.minhhai.amimate.service.ChatSyncService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,9 +20,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/devices/{deviceId}")
 public class ChatController {
     private final ChatQueryService query;
+    private final ChatSyncService sync;
 
-    public ChatController(ChatQueryService query) {
+    public ChatController(ChatQueryService query, ChatSyncService sync) {
         this.query = query;
+        this.sync = sync;
+    }
+
+    @PostMapping("/sync")
+    public SyncResponse sync(@AuthenticationPrincipal Long userId, @PathVariable long deviceId,
+                             @RequestParam(defaultValue = "false") boolean auto) {
+        return sync.sync(userId, deviceId, auto);
     }
 
     @GetMapping("/chats")
