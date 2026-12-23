@@ -54,7 +54,8 @@ class SmtpMailerTest {
     }
 
     private void waitForMails(int count) {
-        await().atMost(Duration.ofSeconds(10)).until(() -> outbox.sent.size() == count);
+        await().atMost(Duration.ofSeconds(10)).pollDelay(Duration.ZERO).pollInterval(Duration.ofMillis(2))
+                .until(() -> outbox.sent.size() == count);
     }
 
     @Test

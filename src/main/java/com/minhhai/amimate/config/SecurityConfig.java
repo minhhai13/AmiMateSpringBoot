@@ -1,5 +1,6 @@
 package com.minhhai.amimate.config;
 
+import com.minhhai.amimate.repository.UserRepository;
 import com.minhhai.amimate.security.CustomAuthEntryPoint;
 import com.minhhai.amimate.security.JwtAuthFilter;
 import com.minhhai.amimate.security.JwtService;
@@ -20,7 +21,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http,
-                                    JwtService jwtService, CustomAuthEntryPoint customAuthEntryPoint) throws Exception {
+                                    JwtService jwtService, UserRepository users, CustomAuthEntryPoint customAuthEntryPoint) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.disable())
@@ -32,7 +33,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/devices/provision").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(customAuthEntryPoint))
-                .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthFilter(jwtService, users), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

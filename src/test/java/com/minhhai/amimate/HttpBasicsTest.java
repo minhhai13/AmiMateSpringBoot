@@ -28,7 +28,9 @@ class HttpBasicsTest extends PostgresTestBase {
 
     @Test
     void unknown_url_with_valid_token_returns_404_not_401() throws Exception {
-        mvc.perform(get("/api/v1/khong-ton-tai").header("Authorization", bearer(1))).andExpect(status().isNotFound());
+        long user = jdbc.queryForObject("insert into app_user(email, password_hash, created_at) "
+                + "values ('a@example.com', 'x', now()) returning id", Long.class);
+        mvc.perform(get("/api/v1/khong-ton-tai").header("Authorization", bearer(user))).andExpect(status().isNotFound());
     }
 
     @Test

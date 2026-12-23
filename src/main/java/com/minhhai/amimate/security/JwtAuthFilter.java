@@ -1,5 +1,6 @@
 package com.minhhai.amimate.security;
 
+import com.minhhai.amimate.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,9 +15,11 @@ import java.util.List;
 
 public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
+    private final UserRepository users;
 
-    public JwtAuthFilter(JwtService jwtService) {
+    public JwtAuthFilter(JwtService jwtService, UserRepository users) {
         this.jwtService = jwtService;
+        this.users = users;
     }
 
     @Override
@@ -25,12 +28,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
-            jwtService.parseUserId(header.substring(7)).ifPresent(userId -> {
+            jwtService.parse(header.substring(7)).filter(this::isCurrent).ifPresent(session -> {
                 var auth = new UsernamePasswordAuthenticationToken(
-                        userId, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+                        session.userId(), null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
                 SecurityContextHolder.getContext().setAuthentication(auth);
             });
         }
         chain.doFilter(request, response);
+    }
+
+    /** Sai nếu mật khẩu đã được đặt lại hoặc tài khoản đã bị xóa sau khi JWT được phát. */
+    private boolean isCurrent(JwtService.Session session) {
+        return users.findTokenVersion(session.userId()).filter(v -> v == session.tokenVersion()).isPresent();
     }
 }

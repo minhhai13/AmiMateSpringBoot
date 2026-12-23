@@ -1,5 +1,6 @@
 package com.minhhai.amimate.entity;
 import jakarta.persistence.*;
+import org.hibernate.annotations.ColumnDefault;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -21,6 +22,11 @@ public class AppUser {
 
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
+
+    /** Tăng lên để mọi JWT đã phát hết hiệu lực. */
+    @ColumnDefault("0")
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

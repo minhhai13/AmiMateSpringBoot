@@ -1,5 +1,6 @@
 package com.minhhai.amimate;
 
+import com.minhhai.amimate.security.AttemptLimiter;
 import com.minhhai.amimate.security.JwtService;
 import com.minhhai.amimate.support.FakeMailer;
 import com.minhhai.amimate.support.FakeXiaozhi;
@@ -61,10 +62,13 @@ public abstract class PostgresTestBase {
     @Autowired protected MutableClock clock;
     @Autowired protected FakeXiaozhi xiaozhi;
     @Autowired protected FakeMailer mailer;
-    @Autowired private JwtService jwtService;
+    @Autowired protected JwtService jwtService;
+    @Autowired private AttemptLimiter limiter;
 
     protected String bearer(long userId) {
-        return "Bearer " + jwtService.generate(userId);
+        int version = jdbc.queryForList("select token_version from app_user where id = ?", Integer.class, userId)
+                .stream().findFirst().orElse(0);
+        return "Bearer " + jwtService.generate(userId, version);
     }
 
     @BeforeEach
@@ -72,6 +76,7 @@ public abstract class PostgresTestBase {
         clock.reset();
         xiaozhi.reset();
         mailer.reset();
+        limiter.clearAll();
         String tables = String.join(", ", jdbc.queryForList(
                 "select quote_ident(tablename) from pg_tables where schemaname = 'public'", String.class));
         // Không đặt lại ID: giới hạn đồng bộ nằm trong RAM theo ID, dùng lại ID sẽ lẫn giữa các test.

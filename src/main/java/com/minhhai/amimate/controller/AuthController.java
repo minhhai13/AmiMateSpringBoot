@@ -4,6 +4,7 @@ import com.minhhai.amimate.dto.response.AuthResponse;
 import com.minhhai.amimate.dto.request.LoginRequest;
 import com.minhhai.amimate.dto.request.RegisterRequest;
 import com.minhhai.amimate.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +25,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest req) {
-        return authService.login(req);
+    public AuthResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        return authService.login(req, http.getRemoteAddr());
     }
 }
