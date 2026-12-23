@@ -16,19 +16,19 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 
 | Task | Trạng thái | Commit |
 |---|---|---|
-| 0 | Xong. Tag `before-rebuild` ở cả hai repo, app 46/46 | Backend `55b0530`, app `e8a8c3f` |
-| 1 | Xong | `0429b35` |
-| 2 | Xong | `6a13ace` |
-| 3 | Xong | `3f536ff` |
-| 4 | Xong, đã review độc lập và sửa, 50/50 test Backend đạt | `1b24c67` và commit `fix: address independent review…` |
-| 5 | Xong | `61b643a` |
-| 6 | Xong | `74a59a8` |
-| 7 | Xong | `53d50dd` |
-| 8 | Xong, đã review độc lập và sửa, 121/121 test Backend đạt | `961e54a` và commit `fix: address independent review of tasks 5-8` |
+| 0 | Xong. Tag `before-rebuild` ở cả hai repo, app 46/46 | Backend `6fc8c31`, app `e8a8c3f` |
+| 1 | Xong | `b1be674` |
+| 2 | Xong | `e970d7e` |
+| 3 | Xong | `ae4a94c` |
+| 4 | Xong, đã review độc lập và sửa, 50/50 test Backend đạt | `049c67c` và commit `fix: address independent review…` |
+| 5 | Xong | `70fb1ba` |
+| 6 | Xong | `7b12d30` |
+| 7 | Xong | `c3f7902` |
+| 8 | Xong, đã review độc lập và sửa, 121/121 test Backend đạt | `6f9974f` và commit `fix: address independent review of tasks 5-8` |
 | 9 | Xong, 289 MB sau tải | `build: slim container for 1 GB host` |
-| 10 | Xong | app `475bc1b` |
-| 11, 12 | Xong, làm chung một commit | app `0f2f0e5` |
-| 13 | Xong, đã review độc lập và sửa, 91/91 test app đạt, đã bấm thử trên iPhone ảo | app `c4274c0` và commit `fix: address independent review of tasks 10-13` |
+| 10 | Xong | app `0d6649d` |
+| 11, 12 | Xong, làm chung một commit | app `63be762` |
+| 13 | Xong, đã review độc lập và sửa, 91/91 test app đạt, đã bấm thử trên iPhone ảo | app `553ab4e` và commit `fix: address independent review of tasks 10-13` |
 | 14 | Xong phần dùng dữ liệu cũ (kết quả ở cuối Task 14). Còn Step 4: cần robot, Product Owner đang không có robot bên cạnh | – |
 
 **Khi làm tiếp:**
