@@ -38,6 +38,15 @@ Các chức năng đã được Product Owner chốt là **làm sau**. Chưa tri
 - **Mục tiêu:** giới hạn theo email và địa chỉ IP.
 - **Lưu ý khi làm:** nếu server đứng sau proxy thì phải lấy đúng IP thật, tránh chặn nhầm mọi người. Mục này không phụ thuộc email nên có thể làm sớm hơn.
 
+## 5. Xóa tài khoản
+
+- **Hiện tại:** không có. Phụ huynh chỉ hủy liên kết được robot; tài khoản và lịch sử chat vẫn còn.
+- **Mục tiêu:** phụ huynh tự xóa tài khoản ngay trong app, phải nhập lại mật khẩu.
+- **Khi nào cần:** trước khi đưa app lên App Store hoặc Google Play, vì cả hai yêu cầu app cho đăng ký thì cũng phải cho xóa tài khoản.
+- **Lưu ý khi làm:** trong cùng một transaction, hủy liên kết mọi robot rồi xóa tài khoản. JWT cũ phải hết hiệu lực. Màn hình xác nhận phải nói rõ dữ liệu nào bị xóa.
+- **Cần quyết định:** xóa luôn lịch sử chat của bé, hay giữ lại theo robot.
+- **Phụ thuộc:** không phụ thuộc mục nào.
+
 ## Điều kiện chung
 
 Mục 1 đến 3 cần chọn dịch vụ gửi email và tên miền gửi. Thông tin đăng nhập dịch vụ phải nằm trong biến môi trường.
