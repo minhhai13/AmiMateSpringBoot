@@ -16,6 +16,8 @@ Java 21, Spring Boot 4, PostgreSQL. Thiết kế chi tiết: [TARGET_ARCHITECTUR
 | `JWT_EXPIRATION_MINUTES` | Không | Mặc định 1440 |
 | `ADMIN_SECRET` | Có | Ít nhất 16 ký tự, dùng để đăng ký robot |
 | `XIAOZHI_BEARER_TOKEN` | Để đồng bộ | Token xiaozhi.me, hết hạn sau 7 ngày. Thiếu thì vẫn đọc được chat cũ |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Để đăng ký và lấy lại mật khẩu | Gmail của dự án và **mật khẩu ứng dụng** 16 ký tự viết liền. Thiếu thì vẫn đăng nhập được |
+| `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` | Không | Đổi sang dịch vụ SMTP khác. Mặc định Gmail, cổng 587 |
 | `XIAOZHI_SYNC_COOLDOWN_SECONDS` | Không | Khoảng cách giữa hai lần bấm đồng bộ, mặc định 10 |
 | `SPRING_JPA_HIBERNATE_DDL_AUTO` | Không | Mặc định `update`; trên server là `validate` |
 

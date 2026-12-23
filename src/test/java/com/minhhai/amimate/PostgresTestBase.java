@@ -1,6 +1,7 @@
 package com.minhhai.amimate;
 
 import com.minhhai.amimate.security.JwtService;
+import com.minhhai.amimate.support.FakeMailer;
 import com.minhhai.amimate.support.FakeXiaozhi;
 import com.minhhai.amimate.support.MutableClock;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,12 +48,19 @@ public abstract class PostgresTestBase {
         FakeXiaozhi fakeXiaozhi(MutableClock clock) {
             return new FakeXiaozhi(clock);
         }
+
+        @Bean
+        @Primary
+        FakeMailer fakeMailer() {
+            return new FakeMailer();
+        }
     }
 
     @Autowired protected MockMvc mvc;
     @Autowired protected JdbcTemplate jdbc;
     @Autowired protected MutableClock clock;
     @Autowired protected FakeXiaozhi xiaozhi;
+    @Autowired protected FakeMailer mailer;
     @Autowired private JwtService jwtService;
 
     protected String bearer(long userId) {
@@ -63,6 +71,7 @@ public abstract class PostgresTestBase {
     protected void clearDb() {
         clock.reset();
         xiaozhi.reset();
+        mailer.reset();
         String tables = String.join(", ", jdbc.queryForList(
                 "select quote_ident(tablename) from pg_tables where schemaname = 'public'", String.class));
         // Không đặt lại ID: giới hạn đồng bộ nằm trong RAM theo ID, dùng lại ID sẽ lẫn giữa các test.
