@@ -255,11 +255,16 @@ class ChatSyncApiTest extends DeviceApiTestBase {
                         int dice = random.nextInt(100);
                         if (dice < 12) throw new Unavailable();
                         if (dice < 18) mutate(random, agent, next, manyChats);
+                        // Nguy hiểm nhất: thứ vừa đọc bị xóa giữa hai trang, làm phần sau bị kéo lên.
+                        if (page > 1 && dice >= 60) {
+                            if (isList) xiaozhi.deleteChat(xiaozhi.chatIds(agent).get(random.nextInt(50)));
+                            else xiaozhi.deleteFirstMessage(id);
+                        }
                     }
                 });
                 trySync(agent);
                 xiaozhi.onRequest(null);
-                add(random, agent, next, manyChats && step == 1 ? 130 : random.nextInt(8), manyChats);
+                add(random, agent, next, manyChats && step < 3 ? 130 : random.nextInt(8), manyChats);
                 mutate(random, agent, next, manyChats);
             }
             trySync(agent);
