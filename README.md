@@ -48,6 +48,7 @@ Tiền tố `/api/v1`. Trừ nhóm `/auth` và provision, mọi API cần `Autho
 | `POST /devices/provision` | Đăng ký robot, cần header `X-Admin-Secret` |
 | `POST /devices/claim` | Liên kết robot bằng PIN. Sai 5 lần thì khóa 15 phút |
 | `GET /devices` | Robot của tôi |
+| `PATCH /devices/{deviceId}` | Đổi tên robot, tối đa 50 ký tự. Xóa dữ liệu khi gỡ robot hoặc xóa tài khoản thì tên trở về mặc định |
 | `POST /devices/{deviceId}/unclaim` | Gỡ robot, cần mật khẩu, sai 3 lần thì khóa 1 ngày. PIN được giữ. `deleteHistory: true` xóa vĩnh viễn chat và trí nhớ, cả trên Xiaozhi; gọi lại đến khi `done` |
 | `DELETE /devices/{deviceId}/chats/{chatId}` | Xóa vĩnh viễn một chat, cả trên Xiaozhi |
 | `POST /account/password` | Đổi mật khẩu khi đang đăng nhập, cần mật khẩu hiện tại. Trả JWT mới cho thiết bị này, các thiết bị khác bị đăng xuất. Sai 5 lần thì chờ 15 phút |

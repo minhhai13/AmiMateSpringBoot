@@ -405,6 +405,12 @@ Thay cho Task 8 Step 4 và Task 14 Step 4. **Hỏi Product Owner trước từng
 - Sai mật khẩu hiện tại 5 lần thì chờ 15 phút, tính theo tài khoản. Không mở khóa các thao tác quan trọng: chỉ đặt lại qua email mới mở được.
 - App: Cài đặt → Đổi mật khẩu, trong đó có "Quên mật khẩu?" dẫn tới màn hình lấy lại mật khẩu bằng email. Sai mã thì vẫn đăng nhập; đổi xong thì phải đăng nhập lại.
 
+## Bổ sung sau kế hoạch: đổi tên robot
+
+- `PATCH /api/v1/devices/{deviceId}` nhận `name` (1 đến 50 ký tự); chỉ chủ robot đổi được; không đổi cấu trúc database.
+- App: nút cây bút cạnh tên robot ở màn hình các cuộc trò chuyện.
+- Tên do chủ cũ đặt là dữ liệu của họ: gỡ robot kèm xóa dữ liệu, hoặc xóa tài khoản, thì tên trở về "AmiMate Robot". Gỡ mà giữ dữ liệu thì giữ tên.
+
 ## Không nằm trong kế hoạch này
 
 Google Play còn cần các việc sau, làm sau Phase 2:

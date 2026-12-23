@@ -3,6 +3,7 @@ package com.minhhai.amimate.controller;
 import com.minhhai.amimate.dto.request.ClaimDeviceRequest;
 import com.minhhai.amimate.dto.request.UnclaimDeviceRequest;
 import com.minhhai.amimate.dto.request.ProvisionDeviceRequest;
+import com.minhhai.amimate.dto.request.RenameDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
 import com.minhhai.amimate.dto.response.DeviceResponse;
 import com.minhhai.amimate.dto.response.EraseResponse;
@@ -54,6 +55,12 @@ public class DeviceController {
         }
         deviceService.unclaim(userId, deviceId, req.password());
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{deviceId}")
+    public DeviceResponse rename(@AuthenticationPrincipal Long userId, @PathVariable long deviceId,
+                                 @Valid @RequestBody RenameDeviceRequest req) {
+        return deviceService.rename(userId, deviceId, req.name());
     }
 
     @GetMapping

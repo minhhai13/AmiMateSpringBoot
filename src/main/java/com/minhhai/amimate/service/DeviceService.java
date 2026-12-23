@@ -68,7 +68,7 @@ public class DeviceService {
 
         Device device = new Device();
         device.setAgentId(id);
-        device.setName(name != null && !name.isBlank() ? name : "AmiMate Robot");
+        device.setName(name != null && !name.isBlank() ? name : Device.DEFAULT_NAME);
         device.setPinHash(encoder.encode(rawPin));
         try {
             devices.saveAndFlush(device);
@@ -140,6 +140,7 @@ public class DeviceService {
                 () -> tx.executeWithoutResult(s -> {
                     Device device = lockOwned(userId, agentId);
                     store.deleteHistory(device.getId());
+                    device.setName(Device.DEFAULT_NAME);   // tên do chủ cũ đặt cũng là dữ liệu của họ
                     release(device);
                 }));
     }
@@ -161,6 +162,14 @@ public class DeviceService {
     private static void release(Device device) {
         device.setOwner(null);
         device.setClaimedAt(null);
+    }
+
+    public DeviceResponse rename(long userId, long agentId, String name) {
+        return tx.execute(s -> {
+            Device device = lockOwned(userId, agentId);
+            device.setName(name.strip());
+            return DeviceResponse.from(device);
+        });
     }
 
     public List<DeviceResponse> listMine(long userId) {

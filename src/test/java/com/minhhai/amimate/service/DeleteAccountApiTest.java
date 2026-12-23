@@ -45,6 +45,7 @@ class DeleteAccountApiTest extends EraseApiTestBase {
             assertEquals(0, count(table), table);
         }
         assertEquals(2, count("device where owner_id is null and claimed_at is null"));
+        assertEquals(2, count("device where name = 'AmiMate Robot'"));   // tên do chủ cũ đặt cũng bị xóa
         mvc.perform(get("/api/v1/devices").header("Authorization", token)).andExpect(status().isUnauthorized());
         var mails = mailer.takeAll();
         assertEquals(1, mails.size());

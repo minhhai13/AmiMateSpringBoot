@@ -16,6 +16,8 @@ import java.time.Instant;
 @Setter
 @NoArgsConstructor
 public class Device {
+    public static final String DEFAULT_NAME = "AmiMate Robot";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

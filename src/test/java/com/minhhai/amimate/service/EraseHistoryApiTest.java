@@ -45,6 +45,7 @@ class EraseHistoryApiTest extends EraseApiTestBase {
         assertEquals(0, count("chat_session"));
         assertEquals(0, count("chat_message"));
         assertNull(device().get("owner_id"));
+        assertEquals("AmiMate Robot", device().get("name"));
         assertNull(device().get("claimed_at"));
         assertEquals(pin, device().get("pin_hash"));
 

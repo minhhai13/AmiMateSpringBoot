@@ -64,6 +64,7 @@ public class AccountService {
         requireSameRobots(erased, owned);
         for (Device device : owned) {
             store.deleteHistory(device.getId());
+            device.setName(Device.DEFAULT_NAME);
             device.setOwner(null);
             device.setClaimedAt(null);
         }
