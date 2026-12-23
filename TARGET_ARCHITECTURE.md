@@ -1,6 +1,6 @@
 # Kiến trúc đích AmiMate
 
-Ngày: 23/12/2026. Trạng thái: **Product Owner đã duyệt.** Chưa có thay đổi nào về source code hay database.
+Ngày: 23/12/2026. Trạng thái: **Product Owner đã duyệt.** Đang triển khai trên nhánh `rebuild`; tiến độ xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Chưa đụng database Neon.
 
 Tài liệu này dựa trên [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md) và các quyết định đã chốt. Chỗ nào khác với [REFACTORING_PLAN.md](REFACTORING_PLAN.md) thì theo tài liệu này; các điểm khác được liệt kê ở mục 14.
 
