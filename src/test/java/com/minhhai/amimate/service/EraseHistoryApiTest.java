@@ -257,4 +257,63 @@ class EraseHistoryApiTest extends EraseApiTestBase {
         assertEquals(1, count("chat_session"));
         assertEquals(2, count("chat_message"));
     }
+
+    /** Chặn lần xóa đầu tiên cho đến khi release; trả về latch báo đã tới. */
+    private CountDownLatch holdFirstDelete(CountDownLatch release) {
+        var arrived = new CountDownLatch(1);
+        xiaozhi.onDelete(id -> {
+            arrived.countDown();
+            try {
+                assertTrue(release.await(10, TimeUnit.SECONDS));
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        return arrived;
+    }
+
+    @Test
+    void unclaim_keep_from_another_phone_cannot_interrupt_an_erase() throws Exception {
+        xiaozhi.addChats(AGENT, 1, 3, 2);
+        sync(owner, AGENT);
+        var release = new CountDownLatch(1);
+        var arrived = holdFirstDelete(release);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var erasing = pool.submit(() -> erase(owner, PASSWORD).andReturn().getResponse().getContentAsString());
+            assertTrue(arrived.await(10, TimeUnit.SECONDS));
+            unclaim(owner, PASSWORD).andExpect(status().isConflict());
+            release.countDown();
+            assertTrue(erasing.get().contains("\"done\":true"));
+        }
+        assertEquals(0, count("chat_session"));
+    }
+
+    @Test
+    void erase_that_waited_does_not_touch_the_next_owner() throws Exception {
+        long next = createUser("b@example.com");
+        long id = ((Number) device().get("id")).longValue();
+        assertTrue(state.tryStartErase(id));   // lượt xóa đầu tiên đang giữ robot
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var second = pool.submit(() -> erase(owner, PASSWORD).andReturn().getResponse().getStatus());
+            var chat = pool.submit(() -> deleteChat(owner, 70).andReturn().getResponse().getStatus());
+            Thread.sleep(700);
+            jdbc.update("update device set owner_id = ? where agent_id = ?", next, AGENT);
+            xiaozhi.addChats(AGENT, 70, 72, 2);
+            xiaozhi.addMemories(AGENT, 990L);
+            state.finish(id);
+            assertEquals(404, second.get());
+            assertEquals(404, chat.get());
+        }
+        assertEquals(3, xiaozhi.chatIds(AGENT).size());
+        assertEquals(List.of(990L), xiaozhi.memoryIds(AGENT));
+        assertEquals(next, device().get("owner_id"));
+    }
+
+    @Test
+    void chat_and_memory_with_the_same_id_are_both_deleted() throws Exception {
+        xiaozhi.addChat(AGENT, 5, 2);
+        xiaozhi.addMemories(AGENT, 5L);
+        erase(owner, PASSWORD).andExpect(jsonPath("$.done").value(true));
+        assertEquals(List.of(), xiaozhi.memoryIds(AGENT));
+    }
 }

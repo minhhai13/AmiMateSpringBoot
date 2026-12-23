@@ -20,6 +20,7 @@ public class ChatDeleteService {
     public void delete(long userId, long agentId, long chatId) {
         query.requireChat(userId, agentId, chatId);
         var robot = new Robot(devices.requireOwned(userId, agentId).getId(), agentId);
-        eraser.eraseChat(robot, chatId, () -> store.deleteChat(robot.deviceId(), chatId));
+        eraser.eraseChat(robot, chatId, () -> devices.requireStillOwned(userId, agentId),
+                () -> store.deleteChat(robot.deviceId(), chatId));
     }
 }

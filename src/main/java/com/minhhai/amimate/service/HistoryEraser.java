@@ -57,9 +57,13 @@ class HistoryEraser {
     /**
      * Xóa mọi chat và trí nhớ của các robot bên Xiaozhi. Chỉ khi tất cả đã trống mới chạy {@code deleteLocally}.
      * Trong lúc này các robot không được đồng bộ.
+     *
+     * @param requireOwned ném lỗi nếu robot không còn thuộc về người gọi. Chạy sau khi giữ được robot, trước request
+     *                     xóa đầu tiên: trong lúc chờ, robot có thể đã sang chủ mới
      */
-    EraseResponse eraseAll(List<Robot> robots, Runnable deleteLocally) {
+    EraseResponse eraseAll(List<Robot> robots, Runnable requireOwned, Runnable deleteLocally) {
         return holding(robots, () -> {
+            requireOwned.run();
             Instant deadline = clock.instant().plus(TIME_LIMIT);
             int remaining = 0;
             for (Robot robot : robots) remaining += eraseRemote(robot.agentId(), deadline);
@@ -70,8 +74,9 @@ class HistoryEraser {
     }
 
     /** Không đụng tới trí nhớ: Xiaozhi không cho biết mục trí nhớ nào đến từ chat nào. */
-    void eraseChat(Robot robot, long chatId, Runnable deleteLocally) {
+    void eraseChat(Robot robot, long chatId, Runnable requireOwned, Runnable deleteLocally) {
         holding(List.of(robot), () -> {
+            requireOwned.run();
             Instant deadline = clock.instant().plus(TIME_LIMIT);
             try {
                 xiaozhi.deleteChat(robot.agentId(), chatId, deadline);
@@ -113,7 +118,8 @@ class HistoryEraser {
     /** @return số chat và mục trí nhớ còn lại; 0 nghĩa là vừa đọc lại và cả hai danh sách đều trống */
     private int eraseRemote(long agentId, Instant deadline) {
         var left = new AtomicInteger(1);   // chưa đọc được gì thì coi như còn
-        Set<Long> tried = new HashSet<>();
+        Set<Long> triedChats = new HashSet<>();   // ID chat và ID trí nhớ có thể trùng nhau
+        Set<Long> triedMemories = new HashSet<>();
         try {
             while (true) {
                 var page = xiaozhi.listChats(agentId, 1, deadline);
@@ -123,10 +129,10 @@ class HistoryEraser {
                 if (left.get() == 0) return 0;
                 // Chat trước, trí nhớ sau, để Xiaozhi không còn gì mà tổng hợp thành trí nhớ mới.
                 if (chats > 0) {
-                    deleteAll(page.items().stream().map(Chat::id).toList(), tried, left,
+                    deleteAll(page.items().stream().map(Chat::id).toList(), triedChats, left,
                             id -> xiaozhi.deleteChat(agentId, id, deadline));
                 } else {
-                    deleteAll(memories, tried, left, id -> xiaozhi.deleteMemory(agentId, id, deadline));
+                    deleteAll(memories, triedMemories, left, id -> xiaozhi.deleteMemory(agentId, id, deadline));
                 }
             }
         } catch (DeadlineReached e) {

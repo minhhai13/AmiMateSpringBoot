@@ -36,18 +36,20 @@ public class DeviceService {
     private final PasswordGuard passwords;
     private final HistoryEraser eraser;
     private final ChatStore store;
+    private final SyncState state;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     DeviceService(DeviceRepository devices, UserRepository users, PasswordEncoder encoder,
-                         PasswordGuard passwords, HistoryEraser eraser, ChatStore store, TransactionTemplate tx,
-                         Clock clock) {
+                         PasswordGuard passwords, HistoryEraser eraser, ChatStore store, SyncState state,
+                         TransactionTemplate tx, Clock clock) {
         this.devices = devices;
         this.users = users;
         this.encoder = encoder;
         this.passwords = passwords;
         this.eraser = eraser;
         this.store = store;
+        this.state = state;
         this.tx = tx;
         this.clock = clock;
     }
@@ -122,21 +124,41 @@ public class DeviceService {
     public void unclaim(long userId, long agentId, String password) {
         requireOwned(userId, agentId);
         passwords.check(userId, password);
-        tx.executeWithoutResult(s -> release(userId, agentId, false));
+        tx.executeWithoutResult(s -> {
+            Device device = lockOwned(userId, agentId);
+            // Đang xóa dở từ điện thoại khác: gỡ lúc này thì chat cũ còn lại, và chủ mới có thể bị xóa nhầm.
+            if (state.isErasing(device.getId())) throw HistoryEraser.busy();
+            release(device);
+        });
     }
 
     /** Như trên, nhưng xóa vĩnh viễn chat và trí nhớ. Chưa xóa xong thì robot vẫn thuộc về chủ hiện tại. */
     public EraseResponse eraseAndUnclaim(long userId, long agentId, String password) {
         var robot = new HistoryEraser.Robot(requireOwned(userId, agentId).getId(), agentId);
         passwords.check(userId, password);
-        return eraser.eraseAll(List.of(robot), () -> tx.executeWithoutResult(s -> release(userId, agentId, true)));
+        return eraser.eraseAll(List.of(robot), () -> requireStillOwned(userId, agentId),
+                () -> tx.executeWithoutResult(s -> {
+                    Device device = lockOwned(userId, agentId);
+                    store.deleteHistory(device.getId());
+                    release(device);
+                }));
     }
 
-    private void release(long userId, long agentId, boolean deleteHistory) {
-        Device device = devices.findByAgentIdForUpdate(agentId)
+    /**
+     * Gọi khi đang giữ robot để xóa. Khóa dòng để chờ một lần gỡ đang làm dở; sau đó mọi lần gỡ khác đều thấy
+     * robot đang bị giữ, nên chủ không đổi được cho đến khi xóa xong.
+     */
+    void requireStillOwned(long userId, long agentId) {
+        tx.executeWithoutResult(s -> lockOwned(userId, agentId));
+    }
+
+    private Device lockOwned(long userId, long agentId) {
+        return devices.findByAgentIdForUpdate(agentId)
                 .filter(d -> d.getOwner() != null && d.getOwner().getId() == userId)
                 .orElseThrow(DeviceService::notFound);
-        if (deleteHistory) store.deleteHistory(device.getId());
+    }
+
+    private static void release(Device device) {
         device.setOwner(null);
         device.setClaimedAt(null);
     }

@@ -22,7 +22,11 @@ public class PasswordGuard {
     private static final Duration LOCK = Duration.ofDays(1);
 
     /** error là null khi đúng mật khẩu; lockedEmail khác null khi lần này vừa gây khóa. */
-    private record Result(ApiException error, String lockedEmail) {}
+    private record Result(ApiException error, String lockedEmail, int tokenVersion) {
+        Result(ApiException error, String lockedEmail) {
+            this(error, lockedEmail, 0);
+        }
+    }
 
     private final UserRepository users;
     private final PasswordEncoder encoder;
@@ -41,11 +45,14 @@ public class PasswordGuard {
     /**
      * Không ném lỗi nghĩa là đúng mật khẩu. Không trả 401, vì app tự đăng xuất khi nhận 401.
      * Không gọi từ bên trong một transaction khác: transaction ngoài sẽ hoàn tác số đếm.
+     *
+     * @return phiên bản phiên đăng nhập lúc kiểm tra; đổi nghĩa là mật khẩu vừa được đặt lại
      */
-    public void check(long userId, String password) {
+    public int check(long userId, String password) {
         Result result = tx.execute(s -> verify(userId, password));
         if (result.lockedEmail() != null) mailer.send(result.lockedEmail(), MailTemplates.passwordLocked());
         if (result.error() != null) throw result.error();
+        return result.tokenVersion();
     }
 
     private Result verify(long userId, String password) {
@@ -61,7 +68,7 @@ public class PasswordGuard {
         if (encoder.matches(password, user.getPasswordHash())) {
             user.setWrongPasswordCount(0);
             user.setPasswordLockedUntil(null);
-            return new Result(null, null);
+            return new Result(null, null, user.getTokenVersion());
         }
         int wrong = user.getWrongPasswordCount() + 1;
         if (wrong >= MAX_WRONG) {

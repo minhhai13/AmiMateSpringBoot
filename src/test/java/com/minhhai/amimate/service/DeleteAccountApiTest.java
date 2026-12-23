@@ -2,6 +2,7 @@ package com.minhhai.amimate.service;
 
 import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.Unavailable;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -15,6 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class DeleteAccountApiTest extends EraseApiTestBase {
+    @Autowired private SyncState state;
+
     private ResultActions auth(String path, String json) throws Exception {
         return mvc.perform(post("/api/v1/auth/" + path).contentType(MediaType.APPLICATION_JSON).content(json));
     }
@@ -133,5 +136,32 @@ class DeleteAccountApiTest extends EraseApiTestBase {
             assertEquals(gone, codes.get(1) == 200);
             if (gone) assertNull(device().get("owner_id"));
         }
+    }
+
+    @Test
+    void robot_released_before_the_erase_starts_is_not_erased() throws Exception {
+        long next = createUser("b@example.com");
+        xiaozhi.addChat(AGENT, 1, 2);
+        long id = ((Number) device().get("id")).longValue();
+        assertTrue(state.tryStartErase(id));
+        try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var deleting = pool.submit(() -> deleteAccount(owner, PASSWORD).andReturn().getResponse().getStatus());
+            Thread.sleep(700);
+            jdbc.update("update device set owner_id = ? where agent_id = ?", next, AGENT);
+            state.finish(id);
+            assertEquals(409, deleting.get());
+        }
+        assertEquals(List.of(1L), xiaozhi.chatIds(AGENT));
+        assertEquals(2, count("app_user"));
+    }
+
+    @Test
+    void password_reset_during_deletion_keeps_the_account() throws Exception {
+        xiaozhi.addChat(AGENT, 1, 2);
+        xiaozhi.onDelete(id -> jdbc.update("update app_user set token_version = token_version + 1"));
+        deleteAccount(owner, PASSWORD).andExpect(status().isConflict());
+        assertEquals(1, count("app_user"));
+        assertEquals(owner, device().get("owner_id"));
+        assertTrue(mailer.takeAll().isEmpty());
     }
 }
