@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -80,13 +79,14 @@ public class ChatStore {
             }
         }
 
-        int inserted = Arrays.stream(jdbc.batchUpdate("""
+        // Không cộng kết quả của batchUpdate: với reWriteBatchedInserts=true, driver trả -2 cho mỗi dòng.
+        jdbc.batchUpdate("""
                 insert into chat_session(device_id, xiaozhi_chat_id, title, remote_created_at, remote_msg_count, downloaded)
-                values (?, ?, ?, ?, ?, false) on conflict do nothing""", inserts)).sum();
+                values (?, ?, ?, ?, ?, false) on conflict do nothing""", inserts);
         jdbc.batchUpdate("update chat_session set title = ? where id = ?", titles);
         jdbc.batchUpdate("update chat_session set remote_msg_count = ? where id = ?", firstCounts);
         jdbc.batchUpdate("update chat_session set remote_msg_count = ?, downloaded = false where id = ?", newCounts);
-        return new SaveListResult(inserted, List.copyOf(changed));
+        return new SaveListResult(inserts.size(), List.copyOf(changed));
     }
 
     /** Chat chưa tải đủ, mới nhất trước. */
@@ -144,7 +144,9 @@ public class ChatStore {
     }
 
     private static String cleanTitle(String title) {
-        return title == null || title.isBlank() ? null : withoutNul(title);
+        if (title == null) return null;
+        String clean = withoutNul(title);
+        return clean.isBlank() ? null : clean;
     }
 
     /** PostgreSQL không nhận ký tự NUL trong text. */

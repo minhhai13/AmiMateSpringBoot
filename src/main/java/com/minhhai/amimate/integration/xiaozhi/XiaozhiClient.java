@@ -4,8 +4,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Ranh giới duy nhất với Xiaozhi. Mỗi hàm là đúng một request, không tự thử lại,
- * và không bắt đầu request sau {@code deadline}. Lỗi: xem {@link XiaozhiExceptions}.
+ * Ranh giới duy nhất với Xiaozhi. Mỗi hàm là một request và ta không tự thử lại (riêng HttpClient của Java
+ * có thể gửi lại một lần nếu kết nối bị ngắt khi chưa có trả lời). Không hàm nào bắt đầu request sau {@code deadline}. Lỗi: xem {@link XiaozhiExceptions}.
  */
 public interface XiaozhiClient {
     /** Xiaozhi từ chối 200. */

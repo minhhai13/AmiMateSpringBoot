@@ -182,6 +182,26 @@ class XiaozhiApiClientTest {
     }
 
     @Test
+    void token_pasted_with_hidden_characters_is_rejected_and_never_logged(CapturedOutput output) throws Exception {
+        for (String token : List.of("SECRET\u200Bpart", "SECRET\npart", "SECRET part", "SECRETằ")) {
+            var client = client(token);
+            assertThrows(TokenRejected.class, () -> client.listChats(2496934, 1, soon()), token);
+        }
+        server.verify();
+        assertTrue(output.getAll().contains("WARN"));
+        assertFalse(output.getAll().contains("SECRET"));
+    }
+
+    @Test
+    void unexpected_transport_error_becomes_Unavailable_without_its_message(CapturedOutput output) {
+        builder.requestInterceptor((request, body, execution) -> {
+            throw new IllegalArgumentException("invalid header value: Bearer SECRET");
+        });
+        assertThrows(Unavailable.class, () -> client("t").listChats(2496934, 1, soon()));
+        assertFalse(output.getAll().contains("SECRET"));
+    }
+
+    @Test
     void unreadable_token_still_tries_the_request() {
         for (String token : List.of("abc", "a.b.c", "a.%%%.c", "a.bnVsbA.c", "..")) {
             server.reset();

@@ -135,6 +135,7 @@ class OpenChatApiTest extends DeviceApiTestBase {
         listedWithoutContent();
         xiaozhi.failChat(1, new TokenRejected());
         open("").andExpect(status().isServiceUnavailable());
+        open("").andExpect(status().isServiceUnavailable());   // bấm lại ngay vẫn thấy đúng nguyên nhân
         xiaozhi.failChat(1, new IllegalStateException("bug"));
         clock.advance(Duration.ofSeconds(3));
         open("").andExpect(status().isBadGateway());

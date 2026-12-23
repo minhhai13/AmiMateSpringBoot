@@ -27,7 +27,8 @@ public abstract class PostgresTestBase {
     protected static final String ADMIN_SECRET = "test-admin-secret-0123456789";
 
     @ServiceConnection
-    protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
+    protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine")
+            .withUrlParam("reWriteBatchedInserts", "true");   // như URL kết nối trên AWS
 
     static {
         POSTGRES.start();

@@ -1,5 +1,6 @@
 package com.minhhai.amimate.service;
 
+import com.minhhai.amimate.exception.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -18,11 +19,13 @@ class SyncState {
 
     private record ListSync(Instant startedAt, boolean running) {}
 
+    private record OpenFailure(Instant at, ApiException error) {}
+
     private final Clock clock;
     private final Duration manualLimit;
     private final Map<Long, ListSync> listSyncs = new ConcurrentHashMap<>();
     private final Map<Long, Integer> badData = new ConcurrentHashMap<>();
-    private final Map<Long, Instant> openFailures = new ConcurrentHashMap<>();
+    private final Map<Long, OpenFailure> openFailures = new ConcurrentHashMap<>();
 
     SyncState(Clock clock, @Value("${xiaozhi.sync.cooldown-seconds}") long manualLimitSeconds) {
         this.clock = clock;
@@ -54,12 +57,13 @@ class SyncState {
         return badData.getOrDefault(sessionId, 0) < MAX_BAD_DATA;
     }
 
-    boolean mayOpen(long sessionId) {
-        Instant failedAt = openFailures.get(sessionId);
-        return failedAt == null || !clock.instant().isBefore(failedAt.plus(REOPEN_LIMIT));
+    /** Lỗi của lần mở vừa rồi nếu chưa quá 3 giây; null nghĩa là được thử lại. */
+    ApiException recentOpenFailure(long sessionId) {
+        OpenFailure last = openFailures.get(sessionId);
+        return last != null && clock.instant().isBefore(last.at().plus(REOPEN_LIMIT)) ? last.error() : null;
     }
 
-    void recordOpenFailure(long sessionId) {
-        openFailures.put(sessionId, clock.instant());
+    void recordOpenFailure(long sessionId, ApiException error) {
+        openFailures.put(sessionId, new OpenFailure(clock.instant(), error));
     }
 }

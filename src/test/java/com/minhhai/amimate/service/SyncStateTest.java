@@ -1,5 +1,6 @@
 package com.minhhai.amimate.service;
 
+import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.Unavailable;
 import com.minhhai.amimate.support.MutableClock;
 import org.junit.jupiter.api.Test;
 
@@ -56,11 +57,12 @@ class SyncStateTest {
 
     @Test
     void open_failure_blocks_for_3_seconds() {
-        assertTrue(state.mayOpen(7));
-        state.recordOpenFailure(7);
-        assertFalse(state.mayOpen(7));
-        assertTrue(state.mayOpen(8));
+        var error = new Unavailable();
+        assertNull(state.recentOpenFailure(7));
+        state.recordOpenFailure(7, error);
+        assertSame(error, state.recentOpenFailure(7));
+        assertNull(state.recentOpenFailure(8));
         clock.advance(Duration.ofSeconds(3));
-        assertTrue(state.mayOpen(7));
+        assertNull(state.recentOpenFailure(7));
     }
 }

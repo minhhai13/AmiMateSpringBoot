@@ -137,6 +137,7 @@ lặp:
    tải trang; gom MỌI chat của trang vào danh sách tạm (lọc trùng theo ID)
    nếu total nhỏ hơn total của trang trước → dừng và báo lỗi, không ghi gì
    nếu ID trong cùng một trang không giảm dần → sai cấu trúc, dừng và báo lỗi
+   nếu hết trang mà chưa gặp chat đã có, và số chat nhận được ít hơn total → báo lỗi, không ghi gì
    DỪNG nếu: trang rỗng, hoặc chat CŨ NHẤT của trang đã có trong DB, hoặc đã đến trang cuối
    trang = trang + 1
 ghi toàn bộ danh sách tạm vào DB trong MỘT transaction
@@ -266,8 +267,10 @@ Khi N dưới 100, mỗi chat không quá 100 tin và không còn chat cũ chờ
 |---|---|
 | Kết nối | Một HTTP client dùng chung, giữ kết nối để tái sử dụng |
 | Timeout | Kết nối 2 giây, đọc 4 giây. Bình thường một request chỉ mất 0,06–0,2 giây |
-| Song song | Tối đa 4 request cho toàn server; đóng thread pool khi tắt ứng dụng |
-| Tự thử lại | Không. Chat lỗi được giữ trong DB và tải ở lần đồng bộ sau |
+| Song song | Tối đa 4 request cho toàn server, chia lần lượt giữa các robot đang đồng bộ; đóng thread pool khi tắt ứng dụng |
+| Tự thử lại | Không. Chat lỗi được giữ trong DB và tải ở lần đồng bộ sau. Riêng HTTP client của Java có thể gửi lại một lần khi kết nối bị ngắt mà chưa có trả lời; chỉ là request đọc nên vô hại |
+| Chuyển hướng | Không đi theo, để token không bị gửi sang địa chỉ khác |
+| Token dán sai | Có khoảng trắng, xuống dòng hoặc ký tự lạ thì coi như thiếu token (503), ghi cảnh báo không kèm giá trị |
 | Token sắp hết hạn | Đọc thời hạn trong JWT khi khởi động; ghi cảnh báo khi còn dưới 24 giờ. Không ghi token |
 | Token đã hết hạn | Báo lỗi ngay, không gọi Xiaozhi |
 | Xiaozhi trả 401 | Dừng các chat còn lại, không gọi lại trong 60 giây |

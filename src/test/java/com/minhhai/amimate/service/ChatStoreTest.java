@@ -72,6 +72,7 @@ class ChatStoreTest extends DeviceApiTestBase {
         store.saveList(deviceId, List.of(chat(1, "cũ", 5)));
         store.saveList(deviceId, List.of(chat(1, null, 5)));
         store.saveList(deviceId, List.of(chat(1, " ", 5)));
+        store.saveList(deviceId, List.of(chat(1, "\u0000", 5)));
         assertEquals("cũ", row(1).get("title"));
         store.saveList(deviceId, List.of(chat(1, "mới", 5)));
         assertEquals("mới", row(1).get("title"));

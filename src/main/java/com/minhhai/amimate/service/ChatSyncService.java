@@ -16,15 +16,16 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -37,6 +38,7 @@ public class ChatSyncService {
     private static final Duration TIME_LIMIT = Duration.ofSeconds(8);
     /** Request cuối bắt đầu ngay trước mốc trên còn mất tối đa chừng này: 2 giây kết nối, 4 giây đọc. */
     private static final Duration LAST_REQUEST = Duration.ofSeconds(6);
+    private static final int WORKERS = 4;
     private static final int FIRST_PAGE = 30;
 
     private final DeviceService devices;
@@ -47,7 +49,7 @@ public class ChatSyncService {
     private final Clock clock;
     /** Các chat đang được tải, theo ID dòng chat_session. */
     private final Map<Long, CompletableFuture<Void>> loading = new ConcurrentHashMap<>();
-    private final ExecutorService loaders = Executors.newFixedThreadPool(4,
+    private final ExecutorService loaders = Executors.newCachedThreadPool(
             Thread.ofPlatform().name("chat-loader-", 1).factory());
 
     public ChatSyncService(DeviceService devices, ChatFetcher fetcher, ChatStore store, ChatQueryService query,
@@ -94,15 +96,29 @@ public class ChatSyncService {
         return store.pending(deviceId).stream().filter(chat -> state.mayAutoLoad(chat.sessionId())).toList();
     }
 
-    /** @return true nếu tải được ít nhất một chat */
+    /**
+     * Mỗi lượt đồng bộ có 4 luồng riêng cùng lấy chat từ một hàng đợi, nên robot có nhiều chat không bắt robot
+     * khác xếp hàng phía sau. Giới hạn 4 request cho toàn server nằm ở XiaozhiClient, chia lần lượt cho mọi luồng.
+     *
+     * @return true nếu tải được ít nhất một chat
+     */
     private boolean loadAll(List<PendingChat> chats, Instant deadline) {
+        var queue = new ConcurrentLinkedQueue<>(chats);
         var tokenRejected = new AtomicBoolean();
-        List<Callable<Boolean>> tasks = chats.stream()
-                .map(chat -> (Callable<Boolean>) () -> !tokenRejected.get() && tryLoad(chat, deadline, tokenRejected))
-                .toList();
+        Callable<Boolean> worker = () -> {
+            boolean loaded = false;
+            while (!tokenRejected.get() && clock.instant().isBefore(deadline) && !Thread.currentThread().isInterrupted()) {
+                PendingChat chat = queue.poll();
+                if (chat == null) break;
+                loaded |= tryLoad(chat, deadline, tokenRejected);
+            }
+            return loaded;
+        };
         boolean loadedAny = false;
         try {
-            for (Future<Boolean> task : loaders.invokeAll(tasks)) loadedAny |= task.get();
+            for (var result : loaders.invokeAll(Collections.nCopies(Math.min(WORKERS, chats.size()), worker))) {
+                loadedAny |= result.get();
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException e) {
@@ -134,15 +150,15 @@ public class ChatSyncService {
     public void ensureDownloaded(long userId, long agentId, long chatId) {
         var chat = query.requireChat(userId, agentId, chatId);
         if (chat.isDownloaded()) return;
-        ApiException error = new Unavailable();
-        if (state.mayOpen(chat.getId())) {
+        ApiException error = state.recentOpenFailure(chat.getId());
+        if (error == null) {
             try {
                 loadOnce(chat.getId(), clock.instant().plus(TIME_LIMIT));
                 return;
             } catch (RuntimeException e) {
-                state.recordOpenFailure(chat.getId());
                 log.warn("Mở chat nhưng chưa tải được: chatId={}, lỗi={}", chatId, e.getClass().getSimpleName());
-                if (e instanceof ApiException known) error = known;
+                error = e instanceof ApiException known ? known : new Unavailable();
+                state.recordOpenFailure(chat.getId(), error);
             }
         }
         // Đọc lại: có thể vừa có nội dung, hoặc robot vừa bị gỡ khỏi tài khoản này.
@@ -195,8 +211,6 @@ public class ChatSyncService {
 
     @PreDestroy
     void stopLoaders() {
-        for (Runnable waiting : loaders.shutdownNow()) {
-            if (waiting instanceof Future<?> task) task.cancel(false);   // để invokeAll không chờ mãi
-        }
+        loaders.shutdownNow();
     }
 }

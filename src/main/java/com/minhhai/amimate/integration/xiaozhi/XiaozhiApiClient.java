@@ -7,11 +7,11 @@ import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.Unavailable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
 import tools.jackson.core.JacksonException;
@@ -53,7 +53,7 @@ public class XiaozhiApiClient implements XiaozhiClient {
         this.http = builder.baseUrl(baseUrl).build();
         this.json = json;
         this.clock = clock;
-        this.token = token.strip();
+        this.token = usable(token.strip());
         this.tokenExpiresAt = expiryOf(this.token);
         warnAboutToken();
     }
@@ -98,17 +98,13 @@ public class XiaozhiApiClient implements XiaozhiClient {
     }
 
     private byte[] send(Function<UriBuilder, URI> uri) {
+        ResponseEntity<byte[]> response;
         try {
-            ResponseEntity<byte[]> response = http.get().uri(uri)
+            response = http.get().uri(uri)
                     .accept(MediaType.APPLICATION_JSON)
                     .headers(h -> h.setBearerAuth(token))
                     .retrieve()
                     .toEntity(byte[].class);
-            if (!response.getStatusCode().is2xxSuccessful()) {
-                log.warn("Xiaozhi trả mã {}", response.getStatusCode().value());
-                throw new BadData();
-            }
-            return response.getBody() == null ? new byte[0] : response.getBody();
         } catch (RestClientResponseException e) {
             int status = e.getStatusCode().value();
             log.warn("Xiaozhi trả mã {}", status);
@@ -117,10 +113,16 @@ public class XiaozhiApiClient implements XiaozhiClient {
                 throw new TokenRejected();
             }
             throw status >= 500 || status == 429 || status == 408 ? new Unavailable() : new BadData();
-        } catch (RestClientException e) {
-            log.warn("Không gọi được Xiaozhi: {}", e.getMostSpecificCause().getClass().getSimpleName());
+        } catch (RuntimeException e) {
+            // Bắt mọi lỗi: message có thể chứa cả header Authorization nên không được để lọt ra log chung.
+            log.warn("Không gọi được Xiaozhi: {}", NestedExceptionUtils.getMostSpecificCause(e).getClass().getSimpleName());
             throw new Unavailable();
         }
+        if (!response.getStatusCode().is2xxSuccessful()) {
+            log.warn("Xiaozhi trả mã {}", response.getStatusCode().value());
+            throw new BadData();
+        }
+        return response.getBody() == null ? new byte[0] : response.getBody();
     }
 
     private <T> Page<T> parse(byte[] body, Function<JsonNode, T> mapper) {
@@ -187,6 +189,13 @@ public class XiaozhiApiClient implements XiaozhiClient {
         if (token.isEmpty() || now.isBefore(pausedUntil) || (tokenExpiresAt != null && !now.isBefore(tokenExpiresAt))) {
             throw new TokenRejected();
         }
+    }
+
+    /** Token được dán tay mỗi tuần, dễ dính ký tự ẩn hoặc xuống dòng. Coi như thiếu token thay vì gửi đi. */
+    private static String usable(String token) {
+        if (token.chars().allMatch(c -> c > ' ' && c < 127)) return token;
+        log.warn("XIAOZHI_BEARER_TOKEN có khoảng trắng hoặc ký tự lạ, hãy dán lại");
+        return "";
     }
 
     private void warnAboutToken() {

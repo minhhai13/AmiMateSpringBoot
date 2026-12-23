@@ -14,10 +14,12 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Duration;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -236,6 +238,45 @@ class ChatSyncApiTest extends DeviceApiTestBase {
     }
 
     @Test
+    void big_first_sync_of_one_robot_does_not_hold_up_another() throws Exception {
+        jdbc.update("""
+                insert into device(agent_id, name, pin_hash, owner_id, created_at)
+                values (5, 'B', 'x', ?, now())""", owner);
+        xiaozhi.addChats(AGENT, 1, 200, 1);
+        xiaozhi.addChats(5, 1001, 1002, 1);
+        var slots = new Semaphore(4, true);   // như giới hạn 4 request của client thật
+        var loading = new CountDownLatch(8);
+        xiaozhi.onRequest((isList, id, page) -> {
+            slots.acquire();
+            Thread.sleep(100);
+            slots.release();
+            loading.countDown();
+        });
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var big = pool.submit(() -> callSync(owner, "").andReturn().getResponse().getContentAsString());
+            assertTrue(loading.await(10, TimeUnit.SECONDS));
+            long start = System.nanoTime();
+            var small = syncService.sync(owner, 5, false);
+            double seconds = (System.nanoTime() - start) / 1e9;
+            assertEquals(2, small.newChats());
+            assertEquals(0, small.pendingChats());
+            assertTrue(seconds < 2, "mất " + seconds + " giây");
+            assertFalse(big.isDone());
+            assertTrue(big.get().contains("UPDATED"));
+        }
+    }
+
+    @Test
+    void after_the_deadline_remaining_chats_are_left_alone(CapturedOutput output) throws Exception {
+        xiaozhi.addChats(AGENT, 1, 200, 1);
+        xiaozhi.onRequest((isList, id, page) -> {
+            if (id == 200 && !isList) clock.advance(Duration.ofSeconds(9));
+        });
+        callSync(owner, "").andExpect(jsonPath("$.status").value("PARTIAL"));
+        assertTrue(output.getAll().lines().filter(l -> l.contains("Chưa tải được chat")).count() <= 4);
+    }
+
+    @Test
     void random_histories_never_lose_messages() {
         long seed = 20261223;
         for (int h = 0; h < 300; h++) {
@@ -250,14 +291,17 @@ class ChatSyncApiTest extends DeviceApiTestBase {
             add(random, agent, next, manyChats ? 80 + random.nextInt(180) : random.nextInt(12), manyChats);
 
             for (int step = 0; step < 4; step++) {
+                int round = step;
                 xiaozhi.onRequest((isList, id, page) -> {
+                    // Số ngẫu nhiên theo từng request, để thứ tự luồng không làm đổi kết quả của seed.
+                    var own = new Random(Objects.hash(seed, agent, round, isList, id, page) * 31L);
                     synchronized (random) {
-                        int dice = random.nextInt(100);
+                        int dice = own.nextInt(100);
                         if (dice < 12) throw new Unavailable();
-                        if (dice < 18) mutate(random, agent, next, manyChats);
+                        if (dice < 18) mutate(own, agent, next, manyChats);
                         // Nguy hiểm nhất: thứ vừa đọc bị xóa giữa hai trang, làm phần sau bị kéo lên.
                         if (page > 1 && dice >= 60) {
-                            if (isList) xiaozhi.deleteChat(xiaozhi.chatIds(agent).get(random.nextInt(50)));
+                            if (isList) xiaozhi.deleteChat(xiaozhi.chatIds(agent).get(own.nextInt(50)));
                             else xiaozhi.deleteFirstMessage(id);
                         }
                     }
