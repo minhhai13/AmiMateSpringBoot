@@ -40,8 +40,8 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(req));
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest req, HttpServletRequest http) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(req, http.getRemoteAddr()));
     }
 
     @PostMapping("/login")

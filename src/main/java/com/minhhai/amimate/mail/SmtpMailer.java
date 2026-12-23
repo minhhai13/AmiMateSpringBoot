@@ -10,7 +10,9 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.LocalDate;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -30,8 +32,8 @@ class SmtpMailer implements Mailer {
     private final boolean configured;
     private final ThreadPoolExecutor worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
             new LinkedBlockingQueue<>(MAX_WAITING), Thread.ofPlatform().name("mailer").factory());
-    private LocalDate day = LocalDate.MIN;
-    private int sentToday;
+    /** Giờ gửi của các thư trong 24 giờ qua, cũ nhất trước. */
+    private final ArrayDeque<Instant> sent = new ArrayDeque<>();
 
     SmtpMailer(JavaMailSender smtp, Clock clock, @Value("${spring.mail.username:}") String username,
                @Value("${spring.mail.password:}") String password) {
@@ -45,15 +47,18 @@ class SmtpMailer implements Mailer {
     }
 
     @Override
-    public boolean isConfigured() {
-        return configured;
+    public synchronized int remaining() {
+        if (!configured) return 0;
+        Instant dayAgo = clock.instant().minus(Duration.ofDays(1));
+        while (!sent.isEmpty() && !sent.peekFirst().isAfter(dayAgo)) sent.removeFirst();
+        return MAX_PER_DAY - sent.size();
     }
 
     @Override
     public void send(String to, Mail mail) {
         if (!configured) return;
         if (!takeDailySlot()) {
-            log.warn("Đã đạt giới hạn {} email trong ngày, bỏ qua", MAX_PER_DAY);
+            log.warn("Đã đạt giới hạn {} email trong 24 giờ, bỏ qua", MAX_PER_DAY);
             return;
         }
         try {
@@ -64,12 +69,9 @@ class SmtpMailer implements Mailer {
     }
 
     private synchronized boolean takeDailySlot() {
-        LocalDate today = LocalDate.now(clock);
-        if (!today.equals(day)) {
-            day = today;
-            sentToday = 0;
-        }
-        return sentToday++ < MAX_PER_DAY;
+        if (remaining() <= 0) return false;
+        sent.addLast(clock.instant());
+        return true;
     }
 
     private void deliver(String to, Mail mail) {

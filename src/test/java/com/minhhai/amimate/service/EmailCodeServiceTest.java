@@ -44,20 +44,20 @@ class EmailCodeServiceTest extends PostgresTestBase {
     }
 
     @Test
-    void fifth_wrong_attempt_kills_the_code() {
+    void tenth_wrong_attempt_kills_the_code() {
         String code = codes.create(EMAIL, Purpose.REGISTER);
-        for (int i = 0; i < 4; i++) assertFalse(accepted(Purpose.REGISTER, wrong(code)));
+        for (int i = 0; i < 9; i++) assertFalse(accepted(Purpose.REGISTER, wrong(code)));
         assertTrue(accepted(Purpose.REGISTER, code));
 
         String next = codes.create(EMAIL, Purpose.REGISTER);
-        for (int i = 0; i < 5; i++) assertFalse(accepted(Purpose.REGISTER, wrong(next)));
+        for (int i = 0; i < 10; i++) assertFalse(accepted(Purpose.REGISTER, wrong(next)));
         assertFalse(accepted(Purpose.REGISTER, next));
     }
 
     @Test
     void new_code_replaces_the_old_one_and_its_wrong_attempts() {
         String old = codes.create(EMAIL, Purpose.REGISTER);
-        for (int i = 0; i < 5; i++) accepted(Purpose.REGISTER, wrong(old));
+        for (int i = 0; i < 10; i++) accepted(Purpose.REGISTER, wrong(old));
         String next = codes.create(EMAIL, Purpose.REGISTER);
         if (!old.equals(next)) assertFalse(accepted(Purpose.REGISTER, old));
         assertTrue(accepted(Purpose.REGISTER, next));
@@ -89,7 +89,7 @@ class EmailCodeServiceTest extends PostgresTestBase {
             for (int i = 0; i < 20; i++) results.add(pool.submit(() -> accepted(Purpose.REGISTER, wrong(code))));
             for (var r : results) assertFalse(r.get());
         }
-        assertEquals(5, jdbc.queryForObject("select wrong_attempts from email_code", Integer.class));
+        assertEquals(10, jdbc.queryForObject("select wrong_attempts from email_code", Integer.class));
         assertFalse(accepted(Purpose.REGISTER, code));
     }
 

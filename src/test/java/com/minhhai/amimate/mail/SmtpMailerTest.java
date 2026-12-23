@@ -121,7 +121,7 @@ class SmtpMailerTest {
     void missing_config_sends_nothing(CapturedOutput output) {
         mailer.stop();
         mailer = new SmtpMailer(outbox, clock, " ", "");
-        assertFalse(mailer.isConfigured());
+        assertEquals(0, mailer.remaining());
         assertTrue(output.getAll().contains("MAIL_USERNAME"));
         mailer.send(TO, MailTemplates.passwordChanged());
         mailer.stop();
@@ -129,14 +129,17 @@ class SmtpMailerTest {
     }
 
     @Test
-    void stops_at_300_mails_per_day() {
+    void stops_at_300_mails_in_any_24_hours() {
         outbox.gate = new CountDownLatch(0);
         for (int i = 0; i < 305; i++) {
             mailer.send(TO, MailTemplates.passwordChanged());
             int expected = Math.min(i + 1, 300);
             waitForMails(expected);
         }
-        clock.advance(Duration.ofDays(1));
+        assertEquals(0, mailer.remaining());
+        clock.advance(Duration.ofHours(23));
+        assertEquals(0, mailer.remaining());
+        clock.advance(Duration.ofHours(1));
         mailer.send(TO, MailTemplates.passwordChanged());
         waitForMails(301);
     }

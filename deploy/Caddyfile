@@ -1,5 +1,9 @@
 # Caddy tự xin và gia hạn chứng chỉ HTTPS cho tên miền này.
 {$DOMAIN} {
 	encode gzip
+	# Request lớn nhất của app chưa tới 1 KB. Chặn trước khi Backend đọc vào RAM.
+	request_body {
+		max_size 64KB
+	}
 	reverse_proxy backend:8080
 }

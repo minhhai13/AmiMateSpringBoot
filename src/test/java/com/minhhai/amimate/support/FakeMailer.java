@@ -17,15 +17,15 @@ public class FakeMailer implements Mailer {
     }
 
     private final List<Sent> sent = new ArrayList<>();
-    private volatile boolean configured = true;
+    private volatile int remaining = 300;
 
     public synchronized void reset() {
         sent.clear();
-        configured = true;
+        remaining = 300;
     }
 
-    public void setConfigured(boolean configured) {
-        this.configured = configured;
+    public void setRemaining(int remaining) {
+        this.remaining = remaining;
     }
 
     /** Các thư từ lần hỏi trước. */
@@ -36,8 +36,8 @@ public class FakeMailer implements Mailer {
     }
 
     @Override
-    public boolean isConfigured() {
-        return configured;
+    public int remaining() {
+        return remaining;
     }
 
     @Override

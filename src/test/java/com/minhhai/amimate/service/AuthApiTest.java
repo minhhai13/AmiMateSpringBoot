@@ -96,8 +96,8 @@ class AuthApiTest extends AuthApiTestBase {
     }
 
     @Test
-    void mail_not_configured_returns_503() throws Exception {
-        mailer.setConfigured(false);
+    void mail_not_configured_returns_503_but_login_works() throws Exception {
+        mailer.setRemaining(0);
         sendCode("register", EMAIL).andExpect(status().isServiceUnavailable());
         sendCode("password", EMAIL).andExpect(status().isServiceUnavailable());
         createUser("b@example.com");
@@ -119,7 +119,7 @@ class AuthApiTest extends AuthApiTestBase {
         List<Callable<ResultActions>> calls = Collections.nCopies(20, () -> register(EMAIL, PASSWORD, code));
         var codes = together(calls);
         assertEquals(1, Collections.frequency(codes, 201), codes::toString);
-        assertEquals(19, Collections.frequency(codes, 400), codes::toString);
+        assertEquals(19, Collections.frequency(codes, 400) + Collections.frequency(codes, 429), codes::toString);
         assertEquals(1, users());
     }
 
@@ -129,5 +129,53 @@ class AuthApiTest extends AuthApiTestBase {
         jdbc.update(insert, "user@example.com");
         var e = assertThrows(DuplicateKeyException.class, () -> jdbc.update(insert, "user@example.com"));
         assertFalse(e.toString().contains("user@example.com"), e.toString());
+    }
+
+    @Test
+    void stranger_cannot_break_your_code_or_use_up_your_turns() throws Exception {
+        ip = "6.6.6.6";
+        for (int i = 0; i < 5; i++) {
+            sendCode("register", EMAIL).andExpect(status().isAccepted());
+            clock.advance(java.time.Duration.ofSeconds(60));
+        }
+        sendCode("register", EMAIL).andExpect(status().isTooManyRequests());
+        mailer.takeAll();
+
+        ip = "1.1.1.1";
+        String mine = codeFor("register", EMAIL);
+        ip = "6.6.6.6";
+        for (int i = 0; i < 5; i++) register(EMAIL, PASSWORD, wrong(mine)).andExpect(status().isBadRequest());
+        register(EMAIL, PASSWORD, wrong(mine)).andExpect(status().isTooManyRequests());
+
+        ip = "1.1.1.1";
+        register(EMAIL, PASSWORD, mine).andExpect(status().isCreated());
+    }
+
+    @Test
+    void five_wrong_codes_then_a_new_code_works() throws Exception {
+        String code = codeFor("register", EMAIL);
+        for (int i = 0; i < 5; i++) register(EMAIL, PASSWORD, wrong(code)).andExpect(status().isBadRequest());
+        register(EMAIL, PASSWORD, code).andExpect(status().isTooManyRequests());
+        clock.advance(java.time.Duration.ofSeconds(60));
+        register(EMAIL, PASSWORD, codeFor("register", EMAIL)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void codes_stop_before_security_mails_run_out() throws Exception {
+        createUser(EMAIL);
+        mailer.setRemaining(50);
+        for (String action : List.of("register", "password")) {
+            for (String email : List.of(EMAIL, "khong-co@example.com")) {
+                sendCode(action, email).andExpect(status().isServiceUnavailable());
+            }
+        }
+        assertTrue(mailer.takeAll().isEmpty());
+        assertEquals(0, jdbc.queryForObject("select count(*) from email_code", Integer.class));
+    }
+
+    @Test
+    void very_long_input_is_refused() throws Exception {
+        login("a".repeat(300) + "@example.com", PASSWORD).andExpect(status().isBadRequest());
+        login(EMAIL, "a".repeat(300)).andExpect(status().isBadRequest());
     }
 }

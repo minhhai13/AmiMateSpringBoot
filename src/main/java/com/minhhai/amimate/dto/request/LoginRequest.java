@@ -1,5 +1,8 @@
 package com.minhhai.amimate.dto.request;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
-public record LoginRequest(@NotBlank @Pattern(regexp = "\\P{Cntrl}*", message = "Email chứa ký tự không hợp lệ") String email, @NotBlank String password) {
+import jakarta.validation.constraints.Size;
+public record LoginRequest(
+        @NotBlank @Size(max = 255) @Pattern(regexp = "\\P{Cntrl}*", message = "Email chứa ký tự không hợp lệ") String email,
+        @NotBlank @Size(max = 200) String password) {
 }

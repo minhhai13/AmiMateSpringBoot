@@ -26,7 +26,7 @@ class EmailCodeService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Duration VALID_FOR = Duration.ofMinutes(10);
     private static final Duration KEEP_EXPIRED = Duration.ofDays(1);
-    private static final int MAX_WRONG = 5;
+    private static final int MAX_WRONG = 10;
 
     private record Stored(long id, String hash, Instant expiresAt, int wrongAttempts) {}
 

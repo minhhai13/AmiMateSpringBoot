@@ -10,8 +10,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 abstract class AuthApiTestBase extends DeviceApiTestBase {
     static final String EMAIL = "a@example.com";
 
+    /** Địa chỉ mạng của các lời gọi tiếp theo. */
+    String ip = "1.1.1.1";
+
     ResultActions auth(String path, String json) throws Exception {
-        return mvc.perform(post("/api/v1/auth/" + path).contentType(MediaType.APPLICATION_JSON).content(json));
+        String from = ip;
+        return mvc.perform(post("/api/v1/auth/" + path).contentType(MediaType.APPLICATION_JSON).content(json).with(r -> {
+            r.setRemoteAddr(from);
+            return r;
+        }));
     }
 
     ResultActions sendCode(String action, String email) throws Exception {

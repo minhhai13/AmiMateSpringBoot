@@ -30,6 +30,8 @@ import java.util.UUID;
 public class AuthService {
     /** BCrypt chỉ nhận tối đa 72 byte; một chữ tiếng Việt có thể chiếm 3 byte. */
     private static final int MAX_PASSWORD_BYTES = 72;
+    /** Để dành cho thư báo khóa và đổi mật khẩu, kể cả khi có người cố xin mã hàng loạt. */
+    private static final int MAILS_KEPT_FOR_SECURITY = 50;
 
     private final UserRepository users;
     private final PasswordEncoder encoder;
@@ -61,10 +63,10 @@ public class AuthService {
     }
 
     /** Tài khoản chỉ được tạo khi có mã đúng, nên email luôn thuộc về người đăng ký. */
-    public AuthResponse register(RegisterRequest req) {
+    public AuthResponse register(RegisterRequest req, String ip) {
         requireShortEnough(req.password());
         String email = normalize(req.email());
-        codes.consume(email, Purpose.REGISTER, req.code());
+        consumeCode(email, Purpose.REGISTER, req.code(), ip);
         AppUser user = new AppUser();
         user.setEmail(email);
         user.setPasswordHash(encoder.encode(req.password()));
@@ -86,23 +88,46 @@ public class AuthService {
     public void resetPassword(ResetPasswordRequest req, String ip) {
         requireShortEnough(req.newPassword());
         String email = normalize(req.email());
-        codes.consume(email, Purpose.RESET_PASSWORD, req.code());
+        consumeCode(email, Purpose.RESET_PASSWORD, req.code(), ip);
         if (users.resetPassword(email, encoder.encode(req.newPassword())) == 0) throw new WrongCodeException();
         limiter.clear(emailAndIpKey(email, ip));
         limiter.clear(emailKey(email));
         mailer.send(email, MailTemplates.passwordChanged());
     }
 
+    /**
+     * Giới hạn chính tính theo email và IP, để người lạ xin mã bằng email của bạn không làm bạn hết lượt.
+     * Hết lượt gửi thư thì báo lỗi cho mọi email như nhau.
+     */
     private String newCode(String email, Purpose purpose, String ip) {
-        if (!mailer.isConfigured()) {
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Máy chủ chưa gửi được email. Vui lòng thử lại sau.");
+        if (mailer.remaining() <= MAILS_KEPT_FOR_SECURITY) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Máy chủ tạm thời chưa gửi được email. Vui lòng thử lại sau.");
         }
         Duration wait = limiter.tryUse(List.of(
-                new Limit("code:resend:" + purpose + ":" + email, 1, Duration.ofSeconds(60)),
-                new Limit("code:email:" + purpose + ":" + email, 5, Duration.ofHours(1)),
-                new Limit("code:ip:" + ip, 20, Duration.ofHours(1))));
+                new Limit("code:resend:" + purpose + ":" + ip + ":" + email, 1, Duration.ofSeconds(60)),
+                new Limit("code:mine:" + purpose + ":" + ip + ":" + email, 5, Duration.ofHours(1)),
+                new Limit("code:email:" + purpose + ":" + email, 10, Duration.ofHours(1)),
+                new Limit("code:ip:" + ip, 20, Duration.ofHours(1)),
+                new Limit("code:ip-day:" + ip, 50, Duration.ofDays(1))));
         if (!wait.isZero()) throw new TooManyAttemptsException(wait);
+        limiter.clear(guessKey(email, purpose, ip));
         return codes.create(email, purpose);
+    }
+
+    /** Mỗi nơi chỉ được sai ít hơn số lần làm hỏng mã, để một người lạ không phá được mã của bạn. */
+    private void consumeCode(String email, Purpose purpose, String code, String ip) {
+        String mine = guessKey(email, purpose, ip);
+        String byIp = "guess:ip:" + ip;
+        Duration wait = limiter.tryUse(List.of(
+                new Limit(mine, 5, Duration.ofMinutes(15)), new Limit(byIp, 30, Duration.ofHours(1))));
+        if (!wait.isZero()) throw new TooManyAttemptsException(wait);
+        codes.consume(email, purpose, code);
+        limiter.clear(mine);
+        limiter.giveBack(byIp);
+    }
+
+    private static String guessKey(String email, Purpose purpose, String ip) {
+        return "guess:" + purpose + ":" + ip + ":" + email;
     }
 
     private static void requireShortEnough(String password) {
