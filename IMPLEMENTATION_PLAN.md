@@ -1,6 +1,6 @@
 # Kế hoạch triển khai AmiMate
 
-Trạng thái: **chờ Product Owner duyệt.** Chưa sửa source code, Neon, Render hay AWS.
+Trạng thái: **Product Owner đã duyệt ngày 23/12/2026**, đang thực hiện. Chưa đụng Neon, Render hay AWS.
 
 **Goal:** Xây lại phần robot, chat và đồng bộ của Backend cùng app theo thiết kế đã chốt, chạy đủ test trên PostgreSQL thật, sẵn sàng đưa lên AWS.
 
@@ -9,6 +9,33 @@ Trạng thái: **chờ Product Owner duyệt.** Chưa sửa source code, Neon, R
 **Tech Stack:** Java 21, Spring Boot 4.1.1, Hibernate, PostgreSQL 17, Testcontainers 2.0.5; Flutter 3.47.6, Riverpod 3, GoRouter, Dio.
 
 **Spec:** [TARGET_ARCHITECTURE.md](TARGET_ARCHITECTURE.md). Người thực hiện phải đọc cả hai. "Mục X" trong tài liệu này là mục của spec.
+
+## Tiến độ và cách bắt đầu lại
+
+Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
+
+| Task | Trạng thái | Commit |
+|---|---|---|
+| 0 | Xong. Tag `before-rebuild` ở cả hai repo, app 46/46 | Backend `55b0530`, app `e8a8c3f` |
+| 1–14 | Chưa bắt đầu | – |
+
+**Khi làm tiếp:**
+1. Kiểm tra Product Owner đã duyệt kế hoạch này chưa. Chưa thì không sửa code.
+2. Đọc `TARGET_ARCHITECTURE.md`, bảng trên, rồi task đang làm.
+3. `git status` và `git log --oneline -5` ở cả hai repo; phải đang ở nhánh `rebuild`.
+4. `docker info` chạy được; chưa được thì nhờ Product Owner mở Docker Desktop.
+
+**Cách thực hiện đã chốt:** làm tuần tự, viết test trước, mỗi task một commit. Review độc lập ở bốn mốc: sau Task 4, 8, 13 và ở Task 14 Step 0; sửa lỗi thật rồi mới báo cáo Product Owner.
+
+**Ghi chú về máy phát triển (đã kiểm tra 23/12/2026):**
+- `AmiApp` không phải git repo; `AmiMateBE` và `amimateFE` là hai repo riêng, `origin/main` khớp với `main` trên máy.
+- Java 21.0.9, Maven 3.10.0 qua `./mvnw`, Flutter 3.47.6, Docker 29.1.3 (arm64), đã tải image `postgres:17-alpine`.
+- `.env` của Backend có `DB_HOST` (trỏ về máy local, không phải Neon), `JWT_SECRET`, `ADMIN_SECRET`; không có `DB_PASSWORD` và `XIAOZHI_BEARER_TOKEN`. Không in giá trị ra màn hình.
+- Spring Boot 4: `@AutoConfigureMockMvc` nằm trong `org.springframework.boot.webmvc.test.autoconfigure`; Jackson 3 dùng package `tools.jackson`. Testcontainers 2: lớp `org.testcontainers.postgresql.PostgreSQLContainer`.
+- macOS không có lệnh `timeout`; zsh không tự tách từ trong `$BIEN`.
+- Mốc test trước khi sửa: Backend 29/29 (chưa tính `AmiMateApplicationTests` cần database), app 46/46, `flutter analyze` sạch.
+
+**Được làm khi đã duyệt kế hoạch:** sửa code, chạy test, commit trên `rebuild`. **Phải hỏi trước:** push, merge vào `main`, mọi thao tác trên Neon, Render, AWS, và gọi Xiaozhi thật (Task 14).
 
 ## Global Constraints
 
@@ -83,10 +110,9 @@ Gốc: `src/main/java/com/minhhai/amimate/`.
 
 **Vấn đề:** app có 21 file chưa commit, Backend có 1 file; sửa chồng lên sẽ không tách được. **Lợi ích:** quay lại được. **Rủi ro:** không.
 
-- [ ] **Step 1:** Cho Product Owner xem `git diff --stat` của hai repo và **xin phép commit** các thay đổi có sẵn.
-- [ ] **Step 2:** Quét secret trong phần sắp commit: `git diff | grep -nEi "bearer |eyJ|secret *=|password *="`. Có kết quả thật thì dừng và báo.
-- [ ] **Step 3:** Repo `amimateFE`: chạy `flutter test` (mong đợi 46/46), commit nguyên trạng trên `main` với lời nhắn `chore: snapshot before rebuild`. Repo `AmiMateBE`: commit file có sẵn và các file `.md` thiết kế.
-- [ ] **Step 4:** Ở mỗi repo: `git tag before-rebuild && git switch -c rebuild`. Không push.
+- [x] **Step 1:** Product Owner đã commit phần sửa dở và tạo nhánh `rebuild` ở cả hai repo; `main` giữ nguyên bản đang chạy.
+- [x] **Step 2:** Đánh dấu bản cũ ở mỗi repo: `git tag before-rebuild main`. Không push.
+- [x] **Step 3:** Chạy `flutter test` trong `amimateFE` để có mốc so sánh, mong đợi 46/46.
 
 ---
 
@@ -97,13 +123,14 @@ Gốc: `src/main/java/com/minhhai/amimate/`.
 **Files:**
 - Modify: `pom.xml`, `src/main/resources/application.properties`, `config/SecurityConfig.java`, `controller/DeviceController.java`
 - Create: `controller/HealthController.java`, `security/AdminSecretVerifier.java`
-- Test: `src/test/java/com/minhhai/amimate/PostgresTestBase.java`, `HttpBasicsTest.java`, `security/AdminSecretVerifierTest.java`; sửa `AmiMateApplicationTests.java`
+- Test: `src/test/java/com/minhhai/amimate/PostgresTestBase.java`, `HttpBasicsTest.java`, `security/AdminSecretVerifierTest.java`, `support/MutableClock.java`, `src/test/resources/application-test.properties`; sửa `AmiMateApplicationTests.java`
 
 **Interfaces — Produces:**
 - `abstract class PostgresTestBase`: `@SpringBootTest @AutoConfigureMockMvc`, một container dùng chung cho mọi lớp test; `protected MockMvc mvc`; `protected String bearer(long userId)` tạo JWT thật; `protected void clearDb()` chạy trước mỗi test.
+- `MutableClock extends Clock`: giờ thật cộng độ lệch, `void advance(Duration d)`; thay bean `Clock` trong test để thử các mốc 3 giây, 10 giây, 60 giây, 5 phút, 15 phút mà không phải chờ.
 - `AdminSecretVerifier(String secret)`, `boolean matches(String candidate)`; bean `Clock`.
 
-- [ ] **Step 1:** Thêm dependency phạm vi test: `spring-boot-starter-webmvc-test`, `spring-boot-testcontainers`, `org.testcontainers:testcontainers-postgresql`, `org.testcontainers:testcontainers-junit-jupiter` (phiên bản do Spring Boot quản lý). Image `postgres:17-alpine`.
+- [ ] **Step 1:** Thêm dependency phạm vi test: `spring-boot-starter-webmvc-test`, `spring-boot-testcontainers`, `org.testcontainers:testcontainers-postgresql`, `org.testcontainers:testcontainers-junit-jupiter` (phiên bản do Spring Boot quản lý). Image `postgres:17-alpine`. `application-test.properties` chứa giá trị giả cho JWT, admin secret, mật khẩu DB và token Xiaozhi, để test **không đọc `.env`** và không bao giờ nối tới database thật.
 - [ ] **Step 2: Viết test thất bại**
 
 ```java
@@ -126,7 +153,7 @@ mvc.perform(get("/api/v1/devices")).andExpect(status().isUnauthorized());
   - `DeviceController` dùng `AdminSecretVerifier`.
   - `application.properties`: bỏ dòng `preferred_instant_jdbc_type`; bỏ mật khẩu DB mặc định; `spring.http.clients.connect-timeout=2s`, `read-timeout=4s`; `xiaozhi.sync.cooldown-seconds` mặc định 10; thêm nhóm Hikari và Tomcat đúng như mục 11.
 - [ ] **Step 5:** Chạy `./mvnw test`. Mong đợi: PASS toàn bộ, gồm `AmiMateApplicationTests` trước đây chưa chạy được.
-- [ ] **Step 6:** Nhờ Product Owner đổi `FACTORY_SECRET` thành `ADMIN_SECRET` (từ 16 ký tự) trong `.env` trên máy. Commit `test: run backend tests on PostgreSQL; harden startup config`.
+- [ ] **Step 6:** `ADMIN_SECRET` trong `.env` đã đổi tên xong. Commit `test: run backend tests on PostgreSQL; harden startup config`.
 
 ---
 
@@ -145,7 +172,7 @@ void twenty_simultaneous_registrations_same_email() // đúng 1 mã 201, 19 mã 
 void wrong_password_returns_401()
 ```
 
-- [ ] **Step 2:** Chạy `./mvnw test -Dtest=AuthApiTest`. Mong đợi: hai test đầu tiên của lỗi 500 FAIL.
+- [ ] **Step 2:** Chạy `./mvnw test -Dtest=AuthApiTest`. Mong đợi: test mật khẩu quá 72 byte và test đăng ký cùng lúc FAIL.
 - [ ] **Step 3:** Trong `register`: đếm byte UTF-8, quá 72 ném `ApiException(400, "Mật khẩu quá dài")`; `saveAndFlush` và đổi `DataIntegrityViolationException` thành 409 "Email đã được đăng ký".
 - [ ] **Step 4:** Chạy lại, mong đợi PASS. Commit `fix: registration returns 400/409 instead of 500`.
 
@@ -221,10 +248,11 @@ void wrong_password_returns_400_not_401()
 void unclaim_clears_owner_and_keeps_pin_and_chats()
 void other_user_gets_404()
 void device_can_be_claimed_again_with_same_pin()
+void unclaim_and_claim_at_once_leave_a_consistent_owner()   // owner và claimed_at cùng có hoặc cùng rỗng
 ```
 
 - [ ] **Step 2:** Chạy `./mvnw test -Dtest='ClaimApiTest,UnclaimApiTest'`. Mong đợi: FAIL.
-- [ ] **Step 3:** `claimDevice` có `@Transactional(noRollbackFor = WrongPinException.class)`, thứ tự: khóa dòng → 404 → đã có chủ 409 → đang khóa 429 → so PIN. Lần sai thứ 5 đặt `pinLockedUntil = now + 15 phút`. `WrongPinException extends ApiException`, mã 400. Dùng bean `Clock` cho thời gian.
+- [ ] **Step 3:** `claimDevice` có `@Transactional(noRollbackFor = WrongPinException.class)`, thứ tự: khóa dòng → 404 → đã có chủ 409 → đang khóa 429 → so PIN. Lần sai thứ 5 đặt `pinLockedUntil = now + 15 phút`. `WrongPinException extends ApiException`, mã 400. Dùng bean `Clock` cho thời gian. `unclaim` cũng khóa dòng bằng `findByAgentIdForUpdate`.
 - [ ] **Step 4:** Chạy lại, mong đợi PASS. Sau đó tạm đổi về `@Transactional` thường, xác nhận `five_wrong_pins_then_locked` FAIL, rồi đổi lại.
 - [ ] **Step 5:** Commit `feat: atomic claim with persistent PIN lock, unclaim`. **Dừng, báo cáo Product Owner.**
 
@@ -284,7 +312,8 @@ void log_never_contains_token_or_message_content()              // OutputCapture
 
 ```java
 record PendingChat(long sessionId, long xiaozhiChatId, Integer remoteMsgCount) {}
-record SaveListResult(int newChats, int changedChats) {}
+record ChangedChat(long sessionId, long xiaozhiChatId, int oldCount, int newCount) {}
+record SaveListResult(int newChats, List<ChangedChat> changedChats) {}
 
 // ChatStore: mỗi hàm một transaction, không gọi mạng
 Set<Long> existingChatIds(long deviceId, Collection<Long> chatIds);
@@ -359,7 +388,7 @@ List<XiaozhiClient.Chat> fetchList(long agentId, Function<Collection<Long>, Set<
 List<XiaozhiClient.Message> fetchMessages(long chatId, Instant deadline);   // ném BadData nếu không đạt 4 điều kiện mục 5.4
 
 // SyncState (RAM, dùng Clock)
-boolean tryStartList(long deviceId, boolean auto);   // false → COOLDOWN
+boolean tryStartList(long deviceId, boolean auto);   // false → COOLDOWN; mốc thời gian tính lúc bắt đầu
 void finishList(long deviceId);
 void recordBadData(long sessionId);
 void clearBadData(long sessionId);
@@ -401,6 +430,7 @@ void one_failing_chat_returns_PARTIAL_and_next_sync_repairs_it()
 void list_failure_writes_nothing_and_returns_502()
 void grown_chat_is_reloaded_exactly_once()                  // 2, 1, 1 request
 void chat_that_never_matches_stops_after_5_syncs_and_is_not_pending()   // 2,2,2,2,2,1,1,1 request
+void stopped_chat_is_tried_again_when_its_msg_count_changes()
 void two_phones_at_once_second_gets_COOLDOWN_with_chats()
 void rejected_token_returns_503_never_401_and_stops_remaining_chats()
 void slow_xiaozhi_whole_sync_stays_under_15_seconds()
@@ -417,7 +447,7 @@ void sync_other_users_device_returns_404_and_calls_nothing()
   3. `pending` lọc bằng `mayAutoLoad`, nộp vào một `ExecutorService` cố định 4 thread dùng chung toàn server (đóng khi tắt ứng dụng).
   4. Mỗi chat: `fetchMessages` → `saveContent`. `BadData` → `recordBadData`; `TokenRejected` → bỏ các chat còn lại; lỗi khác → giữ chờ.
   5. `finishList` trong `finally`. `pendingChats` không tính chat đã thôi tự tải. Trạng thái: `PARTIAL` nếu còn chờ; `UPDATED` nếu có chat mới hoặc vừa tải nội dung; còn lại `NO_CHANGE`.
-  6. Chat có số tin thay đổi thì gọi `clearBadData` và ghi cảnh báo chỉ gồm `chatId` cùng hai con số.
+  6. Ngay sau `saveList`, với mỗi `ChangedChat`: gọi `clearBadData` và ghi cảnh báo chỉ gồm `chatId` cùng hai con số. Chỉ đồng bộ danh sách mới tăng bộ đếm 5 lần; mở chat bị lỗi thì không tăng.
 - [ ] **Step 5:** `POST /api/v1/devices/{deviceId}/sync?auto=false`. Chạy lại, mong đợi PASS.
 - [ ] **Step 6:** Commit `feat: chat list sync with 1+N requests`.
 
@@ -458,10 +488,10 @@ void opening_still_tries_after_5_bad_syncs()
 
 **Files:** Modify `Dockerfile`, `README.md`; Create `.dockerignore`, `deploy/{compose.yaml,Caddyfile,.env.example}`
 
-- [ ] **Step 1:** `Dockerfile`: chạy bằng `eclipse-temurin:21-jre-alpine`, user không phải root, `JAVA_TOOL_OPTIONS` đúng các cờ JVM ở mục 11. `.dockerignore` loại `.env`, `.git`, `target`, `*.md`.
+- [ ] **Step 1:** `Dockerfile`: bước build dùng `FROM --platform=$BUILDPLATFORM` để Maven không phải chạy giả lập x86 trên máy Mac; chạy bằng `eclipse-temurin:21-jre-alpine`, user không phải root, `JAVA_TOOL_OPTIONS` đúng các cờ JVM ở mục 11. `.dockerignore` loại `.env`, `.git`, `target`, `*.md`.
 - [ ] **Step 2:** `compose.yaml`: Backend `mem_limit: 512m`, Caddy `mem_limit: 96m`, `restart: unless-stopped`, giới hạn log `10m` × 3 file. `.env.example` chỉ có tên biến, không có giá trị.
 - [ ] **Step 3:** Build `docker build --platform linux/amd64 -t amimate-be .`, rồi xác nhận image không chứa `.env`: `docker run --rm --entrypoint ls amimate-be -la /app`.
-- [ ] **Step 4:** Chạy cùng một PostgreSQL tạm, kiểm tra `GET /health` trả 200; lặp lại với `SPRING_JPA_HIBERNATE_DDL_AUTO=validate`; ghi lại `docker stats` khi rảnh và sau 2.500 lượt đọc. Mong đợi: dưới 460 MB, không bị dừng.
+- [ ] **Step 4:** Build thêm bản arm64 để đo RAM, vì chạy giả lập x86 cho số đo sai. Chạy cùng một PostgreSQL tạm, kiểm tra `GET /health` trả 200; lặp lại với `SPRING_JPA_HIBERNATE_DDL_AUTO=validate`; ghi lại `docker stats` khi rảnh và sau 2.500 lượt đọc. Mong đợi: dưới 460 MB, không bị dừng.
 - [ ] **Step 5:** Viết lại `README.md`: biến môi trường, API mới, cách thêm robot, cách đổi token. Commit `build: slim container for 1 GB host`.
 
 ---
@@ -472,7 +502,7 @@ void opening_still_tries_after_5_bad_syncs()
 
 **Files** (gốc `amimateFE/lib/features/`):
 - Create: `chat_log/data/models/{chat_summary,chat_message,cursor_page,sync_result}.dart`, `chat_log/data/repositories/chat_repository.dart`
-- Modify: `device/data/models/device_response.dart` (thêm `DateTime? claimedAt`)
+- Modify: `device/data/models/device_response.dart` (thêm `DateTime? claimedAt`), `device/presentation/screens/claim_device_screen.dart` (mã robot tối đa 18 chữ số thay vì 20, khớp Backend)
 - Test: `test/features/chat_log/chat_repository_test.dart`, `test/features/device/device_controller_test.dart`
 
 Các file model và repository cũ được xóa ở Task 12, sau khi không còn màn hình nào dùng.
@@ -502,6 +532,7 @@ test('unknown status or missing field throws FormatException', ...);
 test('omits before when null and sends auto=true for auto sync', ...);
 test('HTTP 502 becomes ApiFailure with the server message', ...);
 test('parses claimedAt', ...);
+testWidgets('robot id of 19 digits is rejected in the form', ...);
 ```
 
 - [ ] **Step 2:** Chạy `flutter test test/features/chat_log/chat_repository_test.dart`. Mong đợi: FAIL. Cài đặt, chạy lại, mong đợi PASS.
@@ -513,7 +544,7 @@ test('parses claimedAt', ...);
 
 **Vấn đề:** kéo làm mới không gọi Xiaozhi, phụ huynh không thấy chat mới. **Lợi ích:** mở ra là tự cập nhật. **Rủi ro:** hợp nhất sai làm khuyết danh sách hoặc mất vị trí cuộn.
 
-**Files:** Create `chat_log/application/{chat_list_controller,merge_chats}.dart`; Rewrite `chat_log/presentation/screens/chat_history_screen.dart`; Modify `lib/app.dart`; Test `test/features/chat_log/{merge_chats_test,chat_list_test}.dart`
+**Files:** Create `chat_log/application/{chat_list_controller,merge_chats}.dart`; Rewrite `chat_log/presentation/screens/chat_history_screen.dart`; Modify `lib/app.dart`; Test `test/features/chat_log/{merge_chats_test,chat_list_test}.dart`, sửa `test/features/device/dashboard_test.dart` (đang kiểm tra đường dẫn `logs/sessions`)
 
 **Interfaces — Produces:**
 
@@ -550,6 +581,7 @@ test('signing out clears cached chats before another account signs in', ...);
 
 - [ ] **Step 2:** Chạy `flutter test test/features/chat_log`. Mong đợi: các test mới FAIL.
 - [ ] **Step 3:** Cài đặt.
+  - Mỗi lần vào màn hình đều gọi `sync(auto: true)`; Backend quyết định có gọi Xiaozhi hay không. Kết quả luôn kèm trang đầu nên không cần gọi thêm API đọc danh sách.
   - Tự đồng bộ trong `initState` sau khi có dữ liệu DB, và trong `AppLifecycleListener.onResume` khi đây là màn hình trên cùng.
   - `app.dart` lắng nghe `authControllerProvider`; chuyển sang `unauthenticated` thì `invalidate` `chatListProvider`.
   - Trong `chat_history_test.dart`, xóa các test của màn hình danh sách cũ; giữ test đoạn chat đến Task 12. Đoạn chat vẫn dùng code cũ cho đến Task 12.
@@ -562,7 +594,7 @@ test('signing out clears cached chats before another account signs in', ...);
 
 **Vấn đề:** hiện theo lượt, có "Không có nội dung". **Lợi ích:** mỗi tin một bong bóng; mở lại thấy ngay. **Rủi ro:** thấp.
 
-**Files:** Create `chat_log/application/chat_conversation_controller.dart`; Rewrite `chat_log/presentation/screens/chat_conversation_screen.dart`; Delete `chat_log/application/chat_history_controller.dart`, `chat_log/data/models/{chat_log_page_response,chat_log_response,chat_session_page_response,chat_session_response,xiaozhi_sync_response}.dart`, `chat_log/data/repositories/chat_log_repository.dart`, `core/widgets/feature_placeholder_screen.dart`; Test `test/features/chat_log/chat_conversation_test.dart`, xóa `chat_history_test.dart` khi mọi hành vi còn giá trị đã có test mới
+**Files:** Create `chat_log/application/chat_conversation_controller.dart`; Rewrite `chat_log/presentation/screens/chat_conversation_screen.dart`; Delete `chat_log/application/chat_history_controller.dart`, `chat_log/data/models/{chat_log_page_response,chat_log_response,chat_session_page_response,chat_session_response,xiaozhi_sync_response}.dart`, `chat_log/data/repositories/chat_log_repository.dart`, `core/widgets/feature_placeholder_screen.dart`; Test `test/features/chat_log/chat_conversation_test.dart`, sửa `test/features/device/dashboard_test.dart` (đang kiểm tra đường dẫn `logs`), xóa `chat_history_test.dart` khi mọi hành vi còn giá trị đã có test mới
 
 **Interfaces — Produces:** `chatConversationProvider` theo khóa `({String deviceId, int chatId})`, không autoDispose; `ChatConversationController.loadOlder()`, `retry()`
 
@@ -575,6 +607,7 @@ testWidgets('there is no refresh indicator and no sync button', ...);
 testWidgets('load failure shows "Thử lại" and retry works', ...);
 testWidgets('empty content is not shown', ...);
 testWidgets('opening the same chat again makes no request', ...);
+testWidgets('opening again after a failed load tries again', ...);
 testWidgets('failure while loading older keeps current messages', ...);
 testWidgets('changed messageCount in the list makes the chat reload once', ...);
 test('signing out clears cached conversations', ...);
@@ -613,7 +646,8 @@ testWidgets('password field is cleared when the dialog closes', ...);
 
 **Vấn đề:** test dùng Xiaozhi giả. **Lợi ích:** xác nhận trước khi lên AWS. **Rủi ro:** cần token; chỉ đọc, chỉ robot của Product Owner.
 
-- [ ] **Step 1:** Product Owner tự đặt `XIAOZHI_BEARER_TOKEN` trong `.env` trên máy. Chạy Backend với PostgreSQL tạm trong Docker, **không dùng Neon**. Chạy app trên Simulator với địa chỉ máy local.
+- [ ] **Step 0:** Review độc lập toàn bộ khác biệt giữa `main` và `rebuild` ở hai repo; sửa các lỗi thật trước khi thử.
+- [ ] **Step 1:** Product Owner tự đặt `XIAOZHI_BEARER_TOKEN` trong `.env` trên máy. Chạy Backend với PostgreSQL tạm trong Docker, truyền `SPRING_DATASOURCE_URL`, `DB_USERNAME`, `DB_PASSWORD` khi chạy để ghi đè `.env`; **không dùng Neon**. Chạy app trên Simulator với địa chỉ máy local.
 - [ ] **Step 2:** Đăng ký, provision, claim, vào danh sách chat. Mong đợi: mọi chat hiện có, log cho thấy 1 + N request.
 - [ ] **Step 3:** So số tin từng chat trong DB với `total` của Xiaozhi: khớp 100%.
 - [ ] **Step 4:** Product Owner nói chuyện với robot khoảng 2 phút rồi dừng. Tải chat ngay khi vừa xuất hiện, 1 phút sau tải lại và so sánh (mục 13). Kết quả ghi vào mục 13.

@@ -677,7 +677,7 @@ URL kết nối cần `sslmode=require`, `tcpKeepAlive=true`, `socketTimeout=30`
 | `SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT` | Bỏ được vì đã có trong cấu hình |
 | `PORT` | Bỏ, code không dùng |
 
-`.env` trên máy phát triển còn dùng tên cũ `FACTORY_SECRET`, phải đổi thành `ADMIN_SECRET` dài ít nhất 16 ký tự, nếu không Backend sẽ không khởi động (mục 9). Kiểm tra độ dài này cả trên server.
+`ADMIN_SECRET` phải dài ít nhất 16 ký tự, nếu không Backend sẽ không khởi động (mục 9). `.env` trên máy phát triển đã đạt; kiểm tra lại khi cấu hình server. Mật khẩu DB không còn giá trị mặc định, nên khi chạy trên máy phải đặt `DB_PASSWORD`.
 
 `README.md` phải được cập nhật cùng lúc, vì đang mô tả API và giá trị mặc định cũ.
 
