@@ -144,7 +144,7 @@ public class ChatSyncService {
     }
 
     /**
-     * Gọi khi phụ huynh mở một chat: nếu chưa tải đủ thì tải ngay, thay vì hiện trang trống.
+     * Gọi khi người dùng mở một chat: nếu chưa tải đủ thì tải ngay, thay vì hiện trang trống.
      * Tải lỗi mà chat đã có nội dung cũ thì bỏ qua lỗi.
      */
     public void ensureDownloaded(long userId, long agentId, long chatId) {

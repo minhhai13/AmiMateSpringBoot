@@ -66,9 +66,9 @@ class AuthApiTest extends PostgresTestBase {
     @Test
     void database_error_does_not_reveal_row_values() {
         String insert = "insert into app_user(email, password_hash, created_at) values (?, 'x', now())";
-        jdbc.update(insert, "parent@example.com");
-        var e = assertThrows(DuplicateKeyException.class, () -> jdbc.update(insert, "parent@example.com"));
-        assertFalse(e.toString().contains("parent@example.com"), e.toString());
+        jdbc.update(insert, "user@example.com");
+        var e = assertThrows(DuplicateKeyException.class, () -> jdbc.update(insert, "user@example.com"));
+        assertFalse(e.toString().contains("user@example.com"), e.toString());
     }
 
     @Test

@@ -1,6 +1,6 @@
 # AmiMate Backend
 
-Backend cho app phụ huynh: tài khoản, liên kết robot bằng PIN, và lịch sử trò chuyện lấy từ Xiaozhi.
+Backend cho app AmiMate: tài khoản, liên kết robot bằng PIN, và lịch sử trò chuyện lấy từ Xiaozhi.
 Robot dùng firmware của xiaozhi.me và không gọi Backend. App không bao giờ gọi Xiaozhi trực tiếp.
 
 Java 21, Spring Boot 4, PostgreSQL. Thiết kế chi tiết: [TARGET_ARCHITECTURE.md](TARGET_ARCHITECTURE.md).
@@ -61,7 +61,7 @@ Tiền tố `/api/v1`. Trừ đăng ký, đăng nhập và provision, mọi API 
 
    Trên server thì thay `http://localhost:8080` bằng `https://<tên miền>`.
 
-3. Phụ huynh nhập `agentId` và PIN trong app.
+3. Người dùng nhập `agentId` và PIN trong app.
 
 ## Đóng gói cho server
 

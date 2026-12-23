@@ -363,15 +363,15 @@ class XiaozhiApiClientTest {
         String token = jwt(clock.instant().plusSeconds(60));
         var client = client(token);
         server.expect(requestTo(LIST)).andRespond(withSuccess(
-                "{\"success\":true,\"data\":{\"list\":[{\"id\":1,\"created_at\":\"bí mật của bé\"}],\"pagination\":{\"total\":1}}}",
+                "{\"success\":true,\"data\":{\"list\":[{\"id\":1,\"created_at\":\"bí mật của người dùng\"}],\"pagination\":{\"total\":1}}}",
                 MediaType.APPLICATION_JSON));
         assertThrows(BadData.class, () -> client.listChats(2496934, 1, soon()));
         server.reset();
-        server.expect(requestTo(LIST)).andRespond(withSuccess("{bí mật của bé", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(LIST)).andRespond(withSuccess("{bí mật của người dùng", MediaType.APPLICATION_JSON));
         assertThrows(BadData.class, () -> client.listChats(2496934, 1, soon()));
         server.reset();
         server.expect(requestTo(LIST)).andRespond(withStatus(HttpStatus.UNAUTHORIZED)
-                .contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"bí mật của bé\"}"));
+                .contentType(MediaType.APPLICATION_JSON).body("{\"message\":\"bí mật của người dùng\"}"));
         assertThrows(TokenRejected.class, () -> client.listChats(2496934, 1, soon()));
 
         assertTrue(output.getAll().contains("WARN"));

@@ -179,7 +179,7 @@ Product Owner quyết định làm sau, đã chuyển sang [nangcapduan.md](nang
 |---|---|
 | Viết lại Backend hoặc đổi kiến trúc | Nền tảng hiện tại tốt |
 | Redis, message queue, microservice | Một server và dưới 100 robot |
-| Đồng bộ chạy nền theo lịch | Đã chốt chỉ đồng bộ khi phụ huynh yêu cầu |
+| Đồng bộ chạy nền theo lịch | Đã chốt chỉ đồng bộ khi người dùng yêu cầu |
 | Cursor pagination | Chat dài nhất 24 tin, app đã lọc trùng |
 | Refresh token | JWT hiện đủ dùng trong nhà |
 | CORS | Chỉ có app native |

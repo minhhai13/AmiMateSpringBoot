@@ -24,4 +24,4 @@ Các việc chỉ làm khi AmiMate **tự xử lý hội thoại, không còn ph
 
 ## 3. Trước khi bán thương mại
 
-Hoàn thành các mục trong [nangcapduan.md](nangcapduan.md) và nhờ người có chuyên môn rà soát quy định về dữ liệu cá nhân của trẻ em.
+Hoàn thành các mục trong [nangcapduan.md](nangcapduan.md) và nhờ người có chuyên môn rà soát quy định về dữ liệu cá nhân.

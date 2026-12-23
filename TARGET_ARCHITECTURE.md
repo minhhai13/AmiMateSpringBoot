@@ -23,7 +23,7 @@ Tài liệu này dựa trên [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md) và 
 | A. Giữ bảng "lượt hỏi–đáp", vá từng lỗi | 1 + N, có lúc thừa | Logic ghép câu phức tạp, là nơi sinh lỗi. **Loại** |
 | **B. Lưu từng tin nhắn, đánh dấu chat đã tải đủ** | **1 + N** | **Chọn** |
 | C. Không lưu chat, gọi thẳng Xiaozhi | 1 mỗi lần mở màn hình | Tốn request, Xiaozhi xóa là mất. **Loại** |
-| D. Chỉ tải nội dung khi phụ huynh mở chat | 1, cộng 1 cho mỗi chat được mở | Ít request nhất, nhưng chat chưa mở sẽ mất nếu Xiaozhi xóa. **Loại** vì trái quyết định "Xiaozhi xóa thì ta vẫn giữ" |
+| D. Chỉ tải nội dung khi người dùng mở chat | 1, cộng 1 cho mỗi chat được mở | Ít request nhất, nhưng chat chưa mở sẽ mất nếu Xiaozhi xóa. **Loại** vì trái quyết định "Xiaozhi xóa thì ta vẫn giữ" |
 
 Để lưu đủ mọi chat, mỗi chat mới cần ít nhất 1 request. Vì vậy **1 + N là mức thấp nhất** khi N dưới 100 và mỗi chat không quá 100 tin.
 
@@ -43,13 +43,13 @@ Tài liệu này dựa trên [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md) và 
 
 ### Chat chỉ xuất hiện sau khi phiên kết thúc
 
-**Product Owner đã thử với robot và xác nhận ngày 23/12/2026:** Xiaozhi chỉ tạo chat sau khi phiên kết thúc. Phiên kết thúc khi bé im lặng quá một khoảng thời gian cấu hình được trên robot, hiện đặt 1 phút; đổi giá trị này không ảnh hưởng đến Backend.
+**Product Owner đã thử với robot và xác nhận ngày 23/12/2026:** Xiaozhi chỉ tạo chat sau khi phiên kết thúc. Phiên kết thúc khi người dùng im lặng quá một khoảng thời gian cấu hình được trên robot, hiện đặt 1 phút; đổi giá trị này không ảnh hưởng đến Backend.
 
 Khớp với dữ liệu đã đo: ở cả 21 chat, tin cuối sớm hơn giờ tạo chat từ 0 đến 70 giây, không có tin nào muộn hơn.
 
 Hệ quả:
-- Chat đã thấy trong danh sách thì không có thêm tin. Bé nói tiếp sẽ sang chat mới.
-- Phụ huynh không xem được phiên đang diễn ra. Đây là giới hạn của Xiaozhi, app cần nói rõ.
+- Chat đã thấy trong danh sách thì không có thêm tin. Người dùng nói tiếp sẽ sang chat mới.
+- Người dùng không xem được phiên đang diễn ra. Đây là giới hạn của Xiaozhi, app cần nói rõ.
 - Giờ tạo chat cũng là giờ phiên kết thúc, nên dùng luôn để hiển thị.
 
 ## 4. Kiến trúc tổng thể
@@ -70,7 +70,7 @@ Hệ quả:
 | `DeviceController`, `DeviceService` | Provision, claim, unclaim, danh sách robot, kiểm tra chủ | Đọc chat |
 | `ChatController` | API chat | Logic nghiệp vụ |
 | `ChatQueryService` | Đọc chat từ DB | Gọi Xiaozhi |
-| `ChatSyncService` | Đồng bộ danh sách, tải nội dung chat còn thiếu (kể cả khi phụ huynh mở chat đó), giới hạn tần suất, chạy song song | Giữ transaction khi gọi mạng |
+| `ChatSyncService` | Đồng bộ danh sách, tải nội dung chat còn thiếu (kể cả khi người dùng mở chat đó), giới hạn tần suất, chạy song song | Giữ transaction khi gọi mạng |
 | `ChatStore` | Mọi thao tác ghi chat, mỗi hàm một transaction | Gọi mạng |
 | `XiaozhiClient` | Gọi API, đọc JSON, xử lý token và lỗi | Biết về DB hay người dùng |
 
@@ -210,7 +210,7 @@ Không dùng `msg_count` trong danh sách chat để xác nhận đủ: nó tín
 |---|---|
 | Mất mạng, timeout, Xiaozhi lỗi 5xx | Chat giữ `false`, tải lại ở lần đồng bộ sau |
 | 401 | Như trên, đồng thời dừng các chat còn lại |
-| Xiaozhi trả lời nhưng dữ liệu không đạt kiểm tra | Tải lại ở các lần đồng bộ sau, **tối đa 5 lần**, rồi thôi tự tải. Phụ huynh mở chat đó thì vẫn thử lại |
+| Xiaozhi trả lời nhưng dữ liệu không đạt kiểm tra | Tải lại ở các lần đồng bộ sau, **tối đa 5 lần**, rồi thôi tự tải. Người dùng mở chat đó thì vẫn thử lại |
 
 Số lần không đạt được đếm trong RAM, nên restart (ví dụ khi sửa lỗi hoặc thay token) sẽ đếm lại từ đầu; tải thành công hoặc số tin thay đổi cũng đếm lại từ đầu. Chat đã thôi tự tải không tính vào `pendingChats`, để app không nhắc mãi. Trường hợp dễ gặp nhất là chat bị xóa trên Xiaozhi trước khi ta kịp tải nội dung.
 
@@ -254,7 +254,7 @@ Khi N dưới 100, mỗi chat không quá 100 tin và không còn chat cũ chờ
 | Sau một lần đồng bộ không lỗi: chat bị sót hoặc chưa tải | **0** |
 | Bỏ kiểm tra `total` của danh sách | 32 lịch sử sót chat |
 | Đối chiếu công thức trên 3.000 trường hợp | Khớp toàn bộ |
-| Giả sử xác nhận ở mục 3 **sai**, chat xuất hiện khi bé đang nói, 3.000 lịch sử: còn thiếu tin sau một lần đồng bộ không lỗi | **0**; nếu không so số tin thì 2.991 |
+| Giả sử xác nhận ở mục 3 **sai**, chat xuất hiện khi người dùng đang nói, 3.000 lịch sử: còn thiếu tin sau một lần đồng bộ không lỗi | **0**; nếu không so số tin thì 2.991 |
 | 100 chat đã xong, không có gì đổi, 4 lần đồng bộ | 1, 1, 1, 1 request |
 | Một chat có thêm tin, 3 lần đồng bộ | 2, 1, 1 request |
 | Một chat mãi không đạt kiểm tra, 8 lần đồng bộ | 2, 2, 2, 2, 2, 1, 1, 1 request |
@@ -299,7 +299,7 @@ Khóa "đang đồng bộ", các mốc thời gian và số lần không đạt 
 | Đoạn chat đã mở thì không gọi lại Backend, trừ khi `messageCount` trong danh sách khác với bản đang giữ | Nội dung bình thường không đổi |
 | Ghi tin nhắn theo lô | Một chat chỉ cần một lượt ghi |
 
-- Bộ nhớ đệm chỉ nằm trong RAM của app, xóa khi đăng xuất hoặc unclaim. Không lưu chat của bé xuống ổ đĩa điện thoại.
+- Bộ nhớ đệm chỉ nằm trong RAM của app, xóa khi đăng xuất hoặc unclaim. Không lưu chat của người dùng xuống ổ đĩa điện thoại.
 - Lần mở đầu tiên sau khi Neon ngủ có thể chậm thêm vài trăm mili giây.
 
 ## 7. Database
@@ -465,7 +465,7 @@ Trong JSON, `deviceId` và `agentId` vẫn là **chuỗi** như hiện tại dù
 }
 ```
 
-Tin mới nhất đứng đầu. `hasMore` nghĩa là còn tin **cũ hơn**; app lấy tiếp bằng `before` khi phụ huynh cuộn lên.
+Tin mới nhất đứng đầu. `hasMore` nghĩa là còn tin **cũ hơn**; app lấy tiếp bằng `before` khi người dùng cuộn lên.
 
 ### Trạng thái làm mới
 
@@ -566,9 +566,9 @@ Giữ Riverpod, GoRouter, Dio và cấu trúc theo tính năng.
 - Sau khi đồng bộ, app **hợp nhất** trang đầu vào danh sách theo `chatId`, không làm mất vị trí đang cuộn. Nếu trang đầu không trùng chat nào với danh sách đang có (hơn 30 chat mới) thì thay cả danh sách, để không khuyết ở giữa.
 - Lỗi mạng: giữ nội dung đang xem, báo ngắn.
 - Tự đồng bộ mà không có gì mới thì không hiện thông báo.
-- Tải trang cũ hơn bị lỗi thì chờ phụ huynh chạm để thử lại, không tự gọi theo mỗi lần cuộn.
+- Tải trang cũ hơn bị lỗi thì chờ người dùng chạm để thử lại, không tự gọi theo mỗi lần cuộn.
 - Robot bị gỡ ở điện thoại khác: lần đồng bộ kế tiếp nhận 404, app xóa chat của robot đó khỏi RAM.
-- Màn hình danh sách chat ghi rõ: "Cuộc trò chuyện sẽ hiện sau khi bé nói xong".
+- Màn hình danh sách chat ghi rõ: "Cuộc trò chuyện sẽ hiện sau khi bạn nói xong".
 - Hộp thoại unclaim cảnh báo người claim sau xem được chat cũ.
 - Thời gian chờ của app giữ 15 giây.
 - Xóa `chatHistoryProvider`, `ChatHistoryController`, `FeaturePlaceholderScreen`.
@@ -706,7 +706,7 @@ URL kết nối cần `sslmode=require`, `tcpKeepAlive=true`, `socketTimeout=30`
 | Vấn đề | Cách xử lý |
 |---|---|
 | Tin nhắn có đủ ngay khi chat vừa xuất hiện không | Nếu số tin tăng sau đó thì tự bù. Vẫn kiểm tra một lần khi chạy thử với robot: tải ngay lúc chat vừa xuất hiện, 1 phút sau tải lại và so sánh |
-| Xiaozhi đổi cách hoạt động, tạo chat khi bé đang nói | Hiện không xảy ra. Nếu xảy ra, chat tự được bù ở lần đồng bộ sau và log có cảnh báo (mục 5.1) |
+| Xiaozhi đổi cách hoạt động, tạo chat khi người dùng đang nói | Hiện không xảy ra. Nếu xảy ra, chat tự được bù ở lần đồng bộ sau và log có cảnh báo (mục 5.1) |
 | Xiaozhi đổi API không báo trước | Lỗi rõ ràng, chat cũ vẫn đọc được từ DB |
 | Dữ liệu Xiaozhi thay đổi giữa các trang | Phát hiện và đọc lại; các giới hạn nằm ở mục 5.7 |
 | Chat hơn 100 tin chưa có trong dữ liệu thật | Đã thử cùng cơ chế với `pageSize=5`; kiểm tra lại khi có chat đủ dài |

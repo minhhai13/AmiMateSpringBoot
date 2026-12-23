@@ -69,7 +69,7 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 1. **Tin nhắn có emoji, ký tự NUL hoặc rất dài:** lưu và hiện đúng, không làm hỏng cả lượt đồng bộ → Task 6.
 2. **Hai điện thoại đồng bộ cùng lúc:** một bên chạy, bên kia nhận `COOLDOWN` kèm danh sách, không lỗi → Task 7.
 3. **Chủ gỡ robot khi đang đồng bộ:** không lộ chat cho chủ cũ → Task 8.
-4. **Token Xiaozhi hết hạn khi phụ huynh đang dùng app:** thấy lỗi nhẹ, vẫn đọc được chat cũ, không bị đăng xuất → Task 7 và 11.
+4. **Token Xiaozhi hết hạn khi người dùng đang dùng app:** thấy lỗi nhẹ, vẫn đọc được chat cũ, không bị đăng xuất → Task 7 và 11.
 5. **Đăng xuất rồi đăng nhập tài khoản khác trên cùng điện thoại:** không thấy chat của tài khoản trước → Task 11.
 
 ## Tổng quan
@@ -559,7 +559,7 @@ testWidgets('robot id of 19 digits is rejected in the form', ...);
 
 ### Task 11: App — danh sách chat
 
-**Vấn đề:** kéo làm mới không gọi Xiaozhi, phụ huynh không thấy chat mới. **Lợi ích:** mở ra là tự cập nhật. **Rủi ro:** hợp nhất sai làm khuyết danh sách hoặc mất vị trí cuộn.
+**Vấn đề:** kéo làm mới không gọi Xiaozhi, người dùng không thấy chat mới. **Lợi ích:** mở ra là tự cập nhật. **Rủi ro:** hợp nhất sai làm khuyết danh sách hoặc mất vị trí cuộn.
 
 **Files:** Create `chat_log/application/{chat_list_controller,merge_chats}.dart`; Rewrite `chat_log/presentation/screens/chat_history_screen.dart`; Modify `lib/app.dart`; Test `test/features/chat_log/{merge_chats_test,chat_list_test}.dart`, sửa `test/features/device/dashboard_test.dart` (đang kiểm tra đường dẫn `logs/sessions`)
 
@@ -591,7 +591,7 @@ testWidgets('returning from background on this screen auto syncs', ...);
 testWidgets('PARTIAL shows "Còn 3 đoạn chat chưa tải, kéo để thử lại"', ...);
 testWidgets('background sync keeps the scroll position', ...);
 testWidgets('messageCount null shows "Chưa tải"', ...);
-testWidgets('shows "Cuộc trò chuyện sẽ hiện sau khi bé nói xong"', ...);
+testWidgets('shows "Cuộc trò chuyện sẽ hiện sau khi bạn nói xong"', ...);
 testWidgets('503 from the server does not sign the user out', ...);
 test('signing out clears cached chats before another account signs in', ...);
 ```

@@ -67,7 +67,7 @@ Robot ↔ Xiaozhi
 - Không chat cũ nào có thêm tin sau khi chat mới bắt đầu.
 - Chat dài nhất có 24 tin, nên mỗi chat chỉ cần 1 request.
 - Tin `tool` chỉ xuất hiện khi gửi `includeTools=1`. Backend không gửi tham số này nên tin tool đã được ẩn.
-- `msg_count` đôi khi lớn hơn số tin trả về 1 đơn vị. Trong 12 chat gần nhất, việc này chỉ gặp ở chat kết thúc bằng lời chào khi bé im lặng. Code so sánh `msg_count` với chính nó nên không bị ảnh hưởng.
+- `msg_count` đôi khi lớn hơn số tin trả về 1 đơn vị. Trong 12 chat gần nhất, việc này chỉ gặp ở chat kết thúc bằng lời chào khi người dùng im lặng. Code so sánh `msg_count` với chính nó nên không bị ảnh hưởng.
 
 ## 3. Những phần làm tốt (KEEP)
 
@@ -94,8 +94,8 @@ return chat.id() == latestSynced
 ```
 
 **Kịch bản:**
-1. Chat A được lưu khi bé đang nói dở.
-2. Bé nói tiếp, rồi bắt đầu chat B.
+1. Chat A được lưu khi người dùng đang nói dở.
+2. Người dùng nói tiếp, rồi bắt đầu chat B.
 3. Lần đồng bộ sau: tải A lỗi, tải B thành công.
 4. B trở thành chat mới nhất, nên A không bao giờ được tải lại dù `msg_count` khác.
 
@@ -143,7 +143,7 @@ App chờ tối đa 15 giây (`dio_provider.dart:21`), còn Backend tải 4 chat
 
 Một chat có thể xuất hiện ở cả hai trang và được tải hai lần song song. Ràng buộc UNIQUE sẽ chặn dữ liệu trùng nhưng người dùng thấy lỗi 500. Lần sau tự hết. Cách sửa là lọc trùng theo ID.
 
-### A8. `msg_count` khi bé đang nói — Giả định
+### A8. `msg_count` khi người dùng đang nói — Giả định
 
 Nếu Xiaozhi tăng `msg_count` trước khi tin nhắn đọc được qua API, lần đồng bộ đó có thể thiếu câu trả lời cuối. Cần thử bằng cách đồng bộ khi robot đang trò chuyện.
 
@@ -214,7 +214,7 @@ Có thể đoán mật khẩu không giới hạn. Mỗi lần thử còn tốn 
 
 ### B6. Người lạ có thể khóa việc claim — Thấp, đã xác nhận (đã tái hiện)
 
-Khóa tính theo robot, nên nhập sai 5 lần sẽ khiến phụ huynh thật bị chặn 15 phút dù nhập đúng PIN. Phản hồi 404, 409 và 400 cũng cho biết robot nào tồn tại và chưa được claim.
+Khóa tính theo robot, nên nhập sai 5 lần sẽ khiến người dùng thật bị chặn 15 phút dù nhập đúng PIN. Phản hồi 404, 409 và 400 cũng cho biết robot nào tồn tại và chưa được claim.
 
 ### B7. PIN lưu bằng SHA-256 không có khóa — Thấp, đã xác nhận (đọc code)
 

@@ -93,7 +93,7 @@ class ClaimApiTest extends DeviceApiTestBase {
 
     @Test
     void owner_claiming_again_gets_200_and_nothing_changes() throws Exception {
-        // Lần đầu thành công nhưng điện thoại mất mạng trước khi nhận kết quả, phụ huynh bấm lại.
+        // Lần đầu thành công nhưng điện thoại mất mạng trước khi nhận kết quả, người dùng bấm lại.
         claim(user, PIN).andExpect(status().isOk());
         var before = device();
         clock.advance(Duration.ofMinutes(1));

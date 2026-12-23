@@ -30,7 +30,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
-/** Không ghi log token, nội dung response hay message của exception, vì chúng có thể chứa lời của bé. */
+/** Không ghi log token, nội dung response hay message của exception, vì chúng có thể chứa lời của người dùng. */
 @Component
 public class XiaozhiApiClient implements XiaozhiClient {
     private static final Logger log = LoggerFactory.getLogger(XiaozhiApiClient.class);

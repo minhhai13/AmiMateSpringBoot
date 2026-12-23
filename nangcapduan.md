@@ -40,11 +40,11 @@ Các chức năng đã được Product Owner chốt là **làm sau**. Chưa tri
 
 ## 5. Xóa tài khoản
 
-- **Hiện tại:** không có. Phụ huynh chỉ hủy liên kết được robot; tài khoản và lịch sử chat vẫn còn.
-- **Mục tiêu:** phụ huynh tự xóa tài khoản ngay trong app, phải nhập lại mật khẩu.
+- **Hiện tại:** không có. Người dùng chỉ hủy liên kết được robot; tài khoản và lịch sử chat vẫn còn.
+- **Mục tiêu:** người dùng tự xóa tài khoản ngay trong app, phải nhập lại mật khẩu.
 - **Khi nào cần:** trước khi đưa app lên App Store hoặc Google Play, vì cả hai yêu cầu app cho đăng ký thì cũng phải cho xóa tài khoản.
 - **Lưu ý khi làm:** trong cùng một transaction, hủy liên kết mọi robot rồi xóa tài khoản. JWT cũ phải hết hiệu lực. Màn hình xác nhận phải nói rõ dữ liệu nào bị xóa.
-- **Cần quyết định:** xóa luôn lịch sử chat của bé, hay giữ lại theo robot.
+- **Cần quyết định:** xóa luôn lịch sử chat, hay giữ lại theo robot.
 - **Phụ thuộc:** không phụ thuộc mục nào.
 
 ## Điều kiện chung

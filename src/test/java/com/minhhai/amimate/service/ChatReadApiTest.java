@@ -26,7 +26,7 @@ class ChatReadApiTest extends DeviceApiTestBase {
                 from device d, generate_series(1, ?) g where d.agent_id = ?""", n, AGENT);
     }
 
-    /** Tin 1..n; số lẻ của bé, số chẵn của robot. */
+    /** Tin 1..n; số lẻ của người dùng, số chẵn của robot. */
     private void messages(long chatId, int n) {
         jdbc.update("""
                 insert into chat_message(session_id, xiaozhi_message_id, role, content, created_at)
