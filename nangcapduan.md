@@ -1,6 +1,6 @@
 # Nâng cấp dự án
 
-Các chức năng đã được Product Owner chốt là **làm sau**. Chưa triển khai mục nào.
+Các chức năng đã được Product Owner chốt là **làm sau**. Mục 1 đến 4 đã code xong, chưa đưa lên AWS. Mục 5 đến 7 chưa làm.
 
 Cách làm, thứ tự và tiến độ: [UPGRADE_IMPLEMENTATION_PLAN.md](UPGRADE_IMPLEMENTATION_PLAN.md).
 

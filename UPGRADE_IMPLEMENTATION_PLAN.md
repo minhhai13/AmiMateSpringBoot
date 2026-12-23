@@ -1,6 +1,6 @@
 # Kế hoạch nâng cấp AmiMate
 
-Trạng thái: **chờ Product Owner duyệt.** Chưa sửa code.
+Trạng thái: **Product Owner đã duyệt ngày 24/12/2026.** Phase 1 xong phần code, chưa đưa lên AWS. Phase 2 chưa bắt đầu.
 
 **Goal:** Làm đủ 7 mục trong [nangcapduan.md](nangcapduan.md): tài khoản an toàn có xác minh email, và người dùng tự xóa được dữ liệu của mình.
 
@@ -39,20 +39,31 @@ Cập nhật sau mỗi task.
 
 | Task | Mục | Nội dung | Trạng thái | Commit |
 |---|---|---|---|---|
-| 1 | 4 | Giới hạn đăng nhập | Chưa làm | – |
-| 2 | 2, 5 | Làm phiên đăng nhập cũ hết hiệu lực | Chưa làm | – |
-| 3 | 1, 2, 3 | Gửi email qua Gmail | Chưa làm | – |
-| 4 | 1 | Đăng ký có xác minh email | Chưa làm | – |
-| 5 | 2 | Quên mật khẩu | Chưa làm | – |
-| 6 | 3 | Khóa khi nhập sai mật khẩu | Chưa làm | – |
-| 7 | 1, 2 | App cho Phase 1 | Chưa làm | – |
-| 8 | – | Nghiệm thu Phase 1 | Chưa làm | – |
+| 1 | 4 | Giới hạn đăng nhập | Xong | `f2262ab` |
+| 2 | 2, 5 | Làm phiên đăng nhập cũ hết hiệu lực | Xong | `f2262ab` |
+| 3 | 1, 2, 3 | Gửi email qua Gmail | Xong | `1d60c86` |
+| 4 | 1 | Đăng ký có xác minh email | Xong | `2ab5fc3` |
+| 5 | 2 | Quên mật khẩu | Xong | `2ab5fc3` |
+| 6 | 3 | Khóa khi nhập sai mật khẩu | Xong | `2ab5fc3` |
+| 7 | 1, 2 | App cho Phase 1 | Xong | app `ebcb83e` |
+| 8 | – | Nghiệm thu Phase 1 | Xong Step 1–3, còn Step 4 (AWS, chờ Product Owner) | commit `fix: address independent review of phase 1` ở cả hai repo |
 | 9 | 6 | API xóa của Xiaozhi | Chưa làm | – |
 | 10 | 6 | Gỡ robot kèm xóa dữ liệu | Chưa làm | – |
 | 11 | 7 | Xóa một cuộc chat | Chưa làm | – |
 | 12 | 5 | Xóa tài khoản | Chưa làm | – |
 | 13 | 5, 6, 7 | App cho Phase 2 | Chưa làm | – |
 | 14 | – | Nghiệm thu Phase 2 | Chưa làm | – |
+
+**Khác với kế hoạch ban đầu** (theo kết quả review độc lập và khi làm):
+- Làm Task 3 trước, theo yêu cầu của Product Owner.
+- `AttemptLimiter` có `tryUse`, `giveBack`, `clear`: lượt thử được tính **trước** khi làm, để nhiều request cùng lúc không lọt qua giới hạn.
+- Giới hạn xin mã và nhập mã tính theo **email + IP** (60 giây một mã, 5 mã mỗi giờ, sai 5 lần), kèm giới hạn rộng theo email (10 mã mỗi giờ) và theo IP (20 mã mỗi giờ, 50 mã mỗi ngày). Mã hỏng sau 10 lần sai từ mọi nơi. Nhờ vậy người lạ biết email của bạn cũng không phá được mã của bạn.
+- 300 email tính trong 24 giờ bất kỳ. Còn 50 thư cuối thì ngừng gửi mã và trả 503, để dành cho thư báo khóa và đổi mật khẩu.
+- Mã được dùng xong (commit) rồi mới tạo tài khoản hoặc đổi mật khẩu. Nếu server dừng đúng lúc đó thì người dùng xin mã mới.
+- Đăng ký là một màn hình hai bước, không có màn hình riêng cho mã, để mật khẩu chỉ nằm trong bộ nhớ của màn hình đó. Có nút "Tôi đã có mã" cho trường hợp email tới nhưng app không nhận được trả lời.
+- Caddy chặn request trên 64 KB.
+
+**Kết quả Phase 1 (24/12/2026):** 176 test Backend và 103 test app đạt. Gửi thật một email qua Gmail thành công. Nâng cấp thử từ database của bản cũ: thêm cột và bảng được, `validate` chạy được, người đang đăng nhập không bị đăng xuất. Khai IP giả qua Caddy không vượt được giới hạn. Đã bấm thử đăng ký, quên mật khẩu trên iPhone ảo với hộp thư giả. Log không có email, mã hay mật khẩu. RAM 267 MB sau khi thử (máy Mac). **Chưa thử:** Android ảo với các màn hình mới, Neon, EC2.
 
 **Cách làm:** tuần tự, viết test trước và thấy test hỏng rồi mới viết code, mỗi task một commit trên `rebuild`. Review độc lập ở Task 8 và 14.
 

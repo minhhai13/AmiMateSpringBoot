@@ -5,17 +5,20 @@ import com.minhhai.amimate.entity.EmailCode.Purpose;
 import com.minhhai.amimate.exception.WrongCodeException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
 class EmailCodeServiceTest extends PostgresTestBase {
     private static final String EMAIL = "a@example.com";
     @Autowired private EmailCodeService codes;
+    @Autowired private TransactionTemplate tx;
 
     private boolean accepted(Purpose purpose, String code) {
         try {
@@ -99,5 +102,23 @@ class EmailCodeServiceTest extends PostgresTestBase {
         clock.advance(Duration.ofDays(1).plusMinutes(11));
         codes.create(EMAIL, Purpose.REGISTER);
         assertEquals(1, jdbc.queryForObject("select count(*) from email_code", Integer.class));
+    }
+
+    @Test
+    void correct_code_waits_for_the_attempt_in_progress() throws Exception {
+        String code = codes.create(EMAIL, Purpose.REGISTER);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            // Một request khác đang dùng chính mã này và chưa xong.
+            Future<Boolean> second = tx.execute(s -> {
+                jdbc.queryForList("select id from email_code for update");
+                var call = pool.submit(() -> accepted(Purpose.REGISTER, code));
+                await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(20)).until(() ->
+                        jdbc.queryForObject("select count(*) from pg_stat_activity where wait_event_type = 'Lock'",
+                                Integer.class) > 0);
+                jdbc.update("delete from email_code");
+                return call;
+            });
+            assertFalse(second.get());
+        }
     }
 }

@@ -321,6 +321,8 @@ app_user 1 ──< device 1 ──< chat_session 1 ──< chat_message
 
 Không thêm cột "đã xác minh email". Theo `nangcapduan.md`, tài khoản chỉ được tạo sau khi xác minh, nên đăng ký tạm sẽ nằm ở bảng riêng sau này.
 
+Thêm ở đợt nâng cấp: `token_version`, `wrong_password_count` (int, mặc định 0), `password_locked_until` (có thể rỗng). Bảng mới `email_code` lưu HMAC của mã gửi qua email, duy nhất theo `(email, purpose)`.
+
 ### `device`
 
 | Cột | Kiểu | Ràng buộc |
@@ -406,7 +408,10 @@ Tiền tố `/api/v1`, trừ `GET /health` nằm ở gốc. Lỗi trả theo `Pr
 
 | API | Xác thực | Ghi chú |
 |---|---|---|
-| `POST /auth/register`, `POST /auth/login` | Không | Giữ nguyên |
+| `POST /auth/register/code` | Không | Gửi mã 6 số. Luôn trả 202 như nhau, dù email đã có tài khoản hay chưa |
+| `POST /auth/register` | Mã trong email | Thêm `code`. Chỉ tạo tài khoản khi mã đúng |
+| `POST /auth/login` | Không | Có giới hạn số lần sai |
+| `POST /auth/password/code`, `POST /auth/password/reset` | Mã trong email | Đặt lại mật khẩu; mọi JWT đã phát hết hiệu lực |
 | `POST /devices/provision` | `X-Admin-Secret` | Giữ nguyên |
 | `POST /devices/claim` | JWT | Chính chủ claim lại thì trả 200, không đổi gì (bấm lại sau khi mất mạng) |
 | `GET /devices` | JWT | Thêm `claimedAt` |
@@ -548,7 +553,8 @@ Kiểm tra chủ và mật khẩu, rồi đặt `owner_id` và `claimed_at` về
 - Mật khẩu tối đa 72 byte UTF-8. Email trùng luôn trả 409, kể cả khi đăng ký đồng thời.
 - URL không tồn tại không được trả 401 khi JWT hợp lệ. `GET /health` phải được cho phép riêng trong `SecurityConfig`, vì hiện mọi URL lạ đều bị chặn.
 - Log không chứa token, mật khẩu, PIN hay nội dung chat.
-- JWT giữ một loại token, hạn theo `JWT_EXPIRATION_MINUTES`.
+- JWT giữ một loại token, hạn theo `JWT_EXPIRATION_MINUTES`. JWT mang `ver`; mỗi request so với `app_user.token_version`, nên đặt lại mật khẩu hoặc xóa tài khoản có hiệu lực ngay.
+- Giới hạn đăng nhập, mã qua email và khóa khi sai mật khẩu 3 lần: xem [UPGRADE_IMPLEMENTATION_PLAN.md](UPGRADE_IMPLEMENTATION_PLAN.md).
 
 ## 10. Flutter
 
