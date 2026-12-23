@@ -1,0 +1,26 @@
+package com.minhhai.amimate.integration.xiaozhi;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Ranh giới duy nhất với Xiaozhi. Mỗi hàm là đúng một request, không tự thử lại,
+ * và không bắt đầu request sau {@code deadline}. Lỗi: xem {@link XiaozhiExceptions}.
+ */
+public interface XiaozhiClient {
+    /** Xiaozhi từ chối 200. */
+    int PAGE_SIZE = 100;
+
+    /** title và msgCount là null nếu Xiaozhi không trả. */
+    record Chat(long id, String title, Integer msgCount, Instant createdAt) {}
+
+    record Message(long id, String role, String content, Instant createdAt) {}
+
+    record Page<T>(List<T> items, int total) {}
+
+    /** Chat mới nhất trước; page bắt đầu từ 1. */
+    Page<Chat> listChats(long agentId, int page, Instant deadline);
+
+    /** Tin cũ nhất trước, chỉ gồm user và assistant; page bắt đầu từ 1. */
+    Page<Message> listMessages(long chatId, int page, Instant deadline);
+}

@@ -1,0 +1,208 @@
+package com.minhhai.amimate.integration.xiaozhi;
+
+import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.BadData;
+import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.DeadlineReached;
+import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.TokenRejected;
+import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.Unavailable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.util.UriBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.net.URI;
+import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+
+/** Không ghi log token, nội dung response hay message của exception, vì chúng có thể chứa lời của bé. */
+@Component
+public class XiaozhiApiClient implements XiaozhiClient {
+    private static final Logger log = LoggerFactory.getLogger(XiaozhiApiClient.class);
+    private static final int MAX_CONCURRENT = 4;
+    private static final Duration PAUSE_AFTER_401 = Duration.ofSeconds(60);
+    private static final Duration EXPIRY_WARNING = Duration.ofHours(24);
+
+    private final RestClient http;
+    private final ObjectMapper json;
+    private final Clock clock;
+    private final String token;
+    /** null nếu không đọc được hạn; khi đó để Xiaozhi tự quyết định. */
+    private final Instant tokenExpiresAt;
+    private final Semaphore slots = new Semaphore(MAX_CONCURRENT, true);
+    private volatile Instant pausedUntil = Instant.MIN;
+
+    public XiaozhiApiClient(RestClient.Builder builder, ObjectMapper json, Clock clock,
+                            @Value("${xiaozhi.api.base-url}") String baseUrl,
+                            @Value("${xiaozhi.api.bearer-token:}") String token) {
+        this.http = builder.baseUrl(baseUrl).build();
+        this.json = json;
+        this.clock = clock;
+        this.token = token.strip();
+        this.tokenExpiresAt = expiryOf(this.token);
+        warnAboutToken();
+    }
+
+    @Override
+    public Page<Chat> listChats(long agentId, int page, Instant deadline) {
+        return get(uri -> uri.path("/api/chats/list").queryParam("agentId", agentId), page, deadline,
+                node -> new Chat(id(node), title(node.path("chat_summary")), msgCount(node), createdAt(node)));
+    }
+
+    @Override
+    public Page<Message> listMessages(long chatId, int page, Instant deadline) {
+        return get(uri -> uri.path("/api/chats/messages").queryParam("chatId", chatId).queryParam("order", "asc"),
+                page, deadline,
+                node -> new Message(id(node), text(node, "role"), content(node), createdAt(node)));
+    }
+
+    private <T> Page<T> get(Function<UriBuilder, UriBuilder> path, int page, Instant deadline,
+                            Function<JsonNode, T> mapper) {
+        checkToken();
+        byte[] body;
+        waitForSlot(deadline);
+        try {
+            checkToken();   // có thể vừa bị từ chối trong lúc chờ
+            body = send(uri -> path.apply(uri).queryParam("page", page).queryParam("pageSize", PAGE_SIZE).build());
+        } finally {
+            slots.release();
+        }
+        return parse(body, mapper);
+    }
+
+    private void waitForSlot(Instant deadline) {
+        long millis = Duration.between(clock.instant(), deadline).toMillis();
+        try {
+            if (millis <= 0 || !slots.tryAcquire(millis, TimeUnit.MILLISECONDS)) {
+                throw new DeadlineReached();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Unavailable();
+        }
+    }
+
+    private byte[] send(Function<UriBuilder, URI> uri) {
+        try {
+            ResponseEntity<byte[]> response = http.get().uri(uri)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .headers(h -> h.setBearerAuth(token))
+                    .retrieve()
+                    .toEntity(byte[].class);
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                log.warn("Xiaozhi trả mã {}", response.getStatusCode().value());
+                throw new BadData();
+            }
+            return response.getBody() == null ? new byte[0] : response.getBody();
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            log.warn("Xiaozhi trả mã {}", status);
+            if (status == 401) {
+                pausedUntil = clock.instant().plus(PAUSE_AFTER_401);
+                throw new TokenRejected();
+            }
+            throw status >= 500 || status == 429 || status == 408 ? new Unavailable() : new BadData();
+        } catch (RestClientException e) {
+            log.warn("Không gọi được Xiaozhi: {}", e.getMostSpecificCause().getClass().getSimpleName());
+            throw new Unavailable();
+        }
+    }
+
+    private <T> Page<T> parse(byte[] body, Function<JsonNode, T> mapper) {
+        try {
+            JsonNode root = json.readTree(body);
+            JsonNode list = root.path("data").path("list");
+            JsonNode total = root.path("data").path("pagination").path("total");
+            require(root.path("success").asBoolean(false), "success");
+            require(list.isArray(), "list");
+            require(total.isInt() && total.intValue() >= 0, "total");
+            List<T> items = new ArrayList<>(list.size());
+            for (JsonNode node : list) items.add(mapper.apply(node));
+            return new Page<>(List.copyOf(items), total.intValue());
+        } catch (JacksonException e) {
+            throw badData("không phải JSON");
+        }
+    }
+
+    private static long id(JsonNode node) {
+        JsonNode id = node.path("id");
+        require(id.isIntegralNumber() && id.canConvertToLong(), "id");
+        return id.longValue();
+    }
+
+    private static Integer msgCount(JsonNode node) {
+        JsonNode count = node.path("msg_count");
+        return count.isInt() ? count.intValue() : null;
+    }
+
+    private static String title(JsonNode summary) {
+        JsonNode title = summary.path("title");
+        return title.isString() ? title.stringValue() : null;
+    }
+
+    private static String content(JsonNode node) {
+        JsonNode content = node.path("content");
+        return content.isNull() || content.isMissingNode() ? "" : text(node, "content");
+    }
+
+    private static Instant createdAt(JsonNode node) {
+        try {
+            return Instant.parse(text(node, "created_at"));
+        } catch (DateTimeException e) {
+            throw badData("created_at");
+        }
+    }
+
+    private static String text(JsonNode node, String field) {
+        require(node.path(field).isString(), field);
+        return node.path(field).stringValue();
+    }
+
+    private static void require(boolean ok, String field) {
+        if (!ok) throw badData(field);
+    }
+
+    private static BadData badData(String field) {
+        log.warn("Response của Xiaozhi sai cấu trúc: {}", field);
+        return new BadData();
+    }
+
+    private void checkToken() {
+        Instant now = clock.instant();
+        if (token.isEmpty() || now.isBefore(pausedUntil) || (tokenExpiresAt != null && !now.isBefore(tokenExpiresAt))) {
+            throw new TokenRejected();
+        }
+    }
+
+    private void warnAboutToken() {
+        if (token.isEmpty()) {
+            log.warn("Chưa cấu hình XIAOZHI_BEARER_TOKEN, không đồng bộ được chat");
+        } else if (tokenExpiresAt != null && clock.instant().plus(EXPIRY_WARNING).isAfter(tokenExpiresAt)) {
+            log.warn("Token Xiaozhi hết hạn lúc {}, cần thay sớm", tokenExpiresAt);
+        }
+    }
+
+    private Instant expiryOf(String token) {
+        try {
+            JsonNode exp = json.readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1])).path("exp");
+            return exp.isIntegralNumber() ? Instant.ofEpochSecond(exp.longValue()) : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+}
