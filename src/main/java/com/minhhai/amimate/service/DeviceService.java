@@ -1,87 +1,73 @@
 package com.minhhai.amimate.service;
 
-import com.minhhai.amimate.dto.request.ClaimDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
 import com.minhhai.amimate.dto.response.DeviceResponse;
 import com.minhhai.amimate.entity.Device;
 import com.minhhai.amimate.exception.ApiException;
 import com.minhhai.amimate.repository.DeviceRepository;
-import com.minhhai.amimate.security.ApiKeys;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class DeviceService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final DeviceRepository devices;
-    private final ClaimAttemptLimiter claimLimiter;
+    private final PasswordEncoder encoder;
 
-    public DeviceService(DeviceRepository devices, ClaimAttemptLimiter claimLimiter) {
+    public DeviceService(DeviceRepository devices, PasswordEncoder encoder) {
         this.devices = devices;
-        this.claimLimiter = claimLimiter;
+        this.encoder = encoder;
     }
 
     /**
      * Đăng ký robot đã được nạp firmware từ Xiaozhi. deviceId chính là agentId của Xiaozhi;
      * PIN do BE sinh và chỉ trả về một lần để in lên hộp.
      */
-    @Transactional
     public DeviceProvisionedResponse provision(String agentId, String name) {
-        if (devices.findByDeviceId(agentId).isPresent()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Robot này đã được đăng ký");
+        long id = Long.parseLong(agentId);
+        if (devices.existsByAgentId(id)) {
+            throw alreadyProvisioned();
         }
 
         String rawPin = String.format("%06d", RANDOM.nextInt(1_000_000));
 
         Device device = new Device();
-        device.setDeviceId(agentId);
+        device.setAgentId(id);
         device.setName(name != null && !name.isBlank() ? name : "AmiMate Robot");
-        device.setPinHash(ApiKeys.hash(rawPin));
-        devices.save(device);
-
-        return new DeviceProvisionedResponse(agentId, device.getName(), rawPin);
-    }
-
-    @Transactional
-    public DeviceResponse claimDevice(Long ownerId, ClaimDeviceRequest req) {
-        claimLimiter.checkAllowed(req.deviceId());
-
-        Device device = devices.findByDeviceId(req.deviceId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị này trong hệ thống"));
-
-        if (device.getOwnerId() != null) {
-            throw new ApiException(HttpStatus.CONFLICT, "Robot này đã được liên kết với tài khoản khác");
+        device.setPinHash(encoder.encode(rawPin));
+        try {
+            devices.saveAndFlush(device);
+        } catch (DataIntegrityViolationException e) {
+            throw alreadyProvisioned();
         }
 
-        boolean pinOk = MessageDigest.isEqual(
-                ApiKeys.hash(req.pinCode()).getBytes(StandardCharsets.UTF_8),
-                device.getPinHash().getBytes(StandardCharsets.UTF_8));
-        if (!pinOk) {
-            claimLimiter.recordFailure(req.deviceId());
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Mã PIN xác thực không chính xác");
-        }
-
-        claimLimiter.recordSuccess(req.deviceId());
-        device.setOwnerId(ownerId);
-        return DeviceResponse.from(devices.save(device));
+        return new DeviceProvisionedResponse(device.getAgentId().toString(), device.getName(), rawPin);
     }
 
-    public List<DeviceResponse> listMine(Long ownerId) {
-        return devices.findByOwnerIdOrderByCreatedAtDesc(ownerId).stream()
+    public List<DeviceResponse> listMine(long userId) {
+        return devices.findByOwner_IdOrderByCreatedAtDesc(userId).stream()
                 .map(DeviceResponse::from)
                 .toList();
     }
 
-    public void requireOwned(Long ownerId, String deviceId) {
-        if (!devices.existsByDeviceIdAndOwnerId(deviceId, ownerId)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị hoặc bạn không có quyền truy cập");
-        }
+    public Optional<Device> findOwned(long userId, long agentId) {
+        return devices.findByAgentIdAndOwner_Id(agentId, userId);
+    }
+
+    /** Không tồn tại và không phải của mình đều trả 404, để không lộ robot nào có thật. */
+    public Device requireOwned(long userId, long agentId) {
+        return findOwned(userId, agentId).orElseThrow(() ->
+                new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị hoặc bạn không có quyền truy cập"));
+    }
+
+    private static ApiException alreadyProvisioned() {
+        return new ApiException(HttpStatus.CONFLICT, "Robot này đã được đăng ký");
     }
 }

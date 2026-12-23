@@ -2,7 +2,6 @@ package com.minhhai.amimate.controller;
 
 import com.minhhai.amimate.dto.request.ProvisionDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
-import com.minhhai.amimate.dto.request.ClaimDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceResponse;
 import com.minhhai.amimate.exception.ApiException;
 import com.minhhai.amimate.security.AdminSecretVerifier;
@@ -36,12 +35,6 @@ public class DeviceController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(deviceService.provision(req.agentId(), req.name()));
-    }
-
-    @PostMapping("/claim")
-    public ResponseEntity<DeviceResponse> claimDevice(@AuthenticationPrincipal Long userId,
-                                                      @Valid @RequestBody ClaimDeviceRequest req) {
-        return ResponseEntity.status(HttpStatus.OK).body(deviceService.claimDevice(userId, req));
     }
 
     @GetMapping

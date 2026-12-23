@@ -22,6 +22,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @ActiveProfiles("test")
 @Import(PostgresTestBase.TestClock.class)
 public abstract class PostgresTestBase {
+    /** Trùng với application-test.properties. */
+    protected static final String ADMIN_SECRET = "test-admin-secret-0123456789";
+
     @ServiceConnection
     protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
