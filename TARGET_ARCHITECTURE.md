@@ -405,7 +405,7 @@ Tiền tố `/api/v1`, trừ `GET /health` nằm ở gốc. Lỗi trả theo `Pr
 |---|---|---|
 | `POST /auth/register`, `POST /auth/login` | Không | Giữ nguyên |
 | `POST /devices/provision` | `X-Admin-Secret` | Giữ nguyên |
-| `POST /devices/claim` | JWT | Giữ nguyên |
+| `POST /devices/claim` | JWT | Chính chủ claim lại thì trả 200, không đổi gì (bấm lại sau khi mất mạng) |
 | `GET /devices` | JWT | Thêm `claimedAt` |
 | `POST /devices/{deviceId}/unclaim` | JWT + mật khẩu | Mới |
 | `GET /devices/{deviceId}/chats?before=&size=30` | JWT | Thay `GET /logs/sessions` |
@@ -478,10 +478,10 @@ Tin mới nhất đứng đầu. `hasMore` nghĩa là còn tin **cũ hơn**; app
 | Mã | Trường hợp |
 |---|---|
 | 400 | Dữ liệu sai, sai PIN, sai mật khẩu khi unclaim |
-| 401 | **Chỉ khi** thiếu JWT, JWT sai hoặc sai thông tin đăng nhập. App tự đăng xuất khi API cần JWT trả mã này |
+| 401 | **Chỉ khi** thiếu JWT, JWT sai, tài khoản của JWT không còn hoặc sai thông tin đăng nhập. App tự đăng xuất khi API cần JWT trả mã này |
 | 403 | Sai Admin Secret |
 | 404 | Không tồn tại hoặc không phải của mình, không phân biệt hai trường hợp |
-| 409 | Email đã đăng ký, robot đã có chủ |
+| 409 | Email đã đăng ký, robot đã có chủ khác |
 | 429 | Khóa PIN |
 | 502 | Xiaozhi lỗi và không cập nhật được gì, hoặc không tải được nội dung của chat đang mở |
 | 503 | Token Xiaozhi thiếu, hết hạn hoặc bị Xiaozhi từ chối. Không bao giờ trả 401 cho app vì app sẽ đăng xuất |

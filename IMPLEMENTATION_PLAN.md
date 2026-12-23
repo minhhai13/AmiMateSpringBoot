@@ -19,8 +19,8 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 | 0 | Xong. Tag `before-rebuild` ở cả hai repo, app 46/46 | Backend `55b0530`, app `e8a8c3f` |
 | 1 | Xong | `0429b35` |
 | 2 | Xong | `6a13ace` |
-| 3 | Xong | `feat!: new schema…` |
-| 4 | Xong, 43/43 test Backend đạt | `feat: atomic claim…` |
+| 3 | Xong | `3f536ff` |
+| 4 | Xong, đã review độc lập và sửa, 50/50 test Backend đạt | `1b24c67` và commit `fix: address independent review…` |
 | 5–14 | Chưa bắt đầu | – |
 
 **Khi làm tiếp:**

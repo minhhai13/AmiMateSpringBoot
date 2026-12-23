@@ -1,15 +1,29 @@
 package com.minhhai.amimate;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.security.core.userdetails.UserDetailsService;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class HttpBasicsTest extends PostgresTestBase {
+    @Autowired private ApplicationContext context;
+
     @Test
     void health_needs_no_login() throws Exception {
         mvc.perform(get("/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
+        mvc.perform(head("/health")).andExpect(status().isOk());
+    }
+
+    @Test
+    void no_default_login_user_is_created() {
+        // Spring tự tạo user kèm mật khẩu và in ra log nếu không tắt.
+        assertEquals(0, context.getBeanNamesForType(UserDetailsService.class).length);
     }
 
     @Test

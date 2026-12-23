@@ -2,6 +2,7 @@ package com.minhhai.amimate.service;
 
 import com.minhhai.amimate.PostgresTestBase;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -12,7 +13,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -54,6 +55,20 @@ class AuthApiTest extends PostgresTestBase {
         assertEquals(1, Collections.frequency(codes, 201), codes::toString);
         assertEquals(19, Collections.frequency(codes, 409), codes::toString);
         assertEquals(1, jdbc.queryForObject("select count(*) from app_user", Integer.class));
+    }
+
+    @Test
+    void control_characters_in_email_return_400() throws Exception {
+        call("login", "a\\u0000@example.com", "password1").andExpect(status().isBadRequest());
+        call("register", "a\\u0000@example.com", "password1").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void database_error_does_not_reveal_row_values() {
+        String insert = "insert into app_user(email, password_hash, created_at) values (?, 'x', now())";
+        jdbc.update(insert, "parent@example.com");
+        var e = assertThrows(DuplicateKeyException.class, () -> jdbc.update(insert, "parent@example.com"));
+        assertFalse(e.toString().contains("parent@example.com"), e.toString());
     }
 
     @Test

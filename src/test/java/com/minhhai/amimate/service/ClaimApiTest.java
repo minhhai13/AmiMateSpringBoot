@@ -92,6 +92,22 @@ class ClaimApiTest extends DeviceApiTestBase {
     }
 
     @Test
+    void owner_claiming_again_gets_200_and_nothing_changes() throws Exception {
+        // Lần đầu thành công nhưng điện thoại mất mạng trước khi nhận kết quả, phụ huynh bấm lại.
+        claim(user, PIN).andExpect(status().isOk());
+        var before = device();
+        clock.advance(Duration.ofMinutes(1));
+        claim(user, PIN).andExpect(status().isOk()).andExpect(jsonPath("$.deviceId").value("2496934"));
+        assertEquals(before, device());
+    }
+
+    @Test
+    void token_of_a_deleted_account_returns_401() throws Exception {
+        claim(user + 1000, PIN).andExpect(status().isUnauthorized());
+        assertNull(device().get("owner_id"));
+    }
+
+    @Test
     void claim_sets_claimed_at() throws Exception {
         claim(user, PIN).andExpect(status().isOk())
                 .andExpect(jsonPath("$.deviceId").value("2496934"))

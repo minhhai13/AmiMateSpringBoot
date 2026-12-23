@@ -66,6 +66,14 @@ class ProvisionApiTest extends PostgresTestBase {
     }
 
     @Test
+    void control_characters_in_name_return_400_not_409() throws Exception {
+        mvc.perform(post("/api/v1/devices/provision").contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Admin-Secret", ADMIN_SECRET)
+                        .content("{\"agentId\":\"1\",\"name\":\"a\\u0000\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void wrong_or_missing_admin_secret_returns_403() throws Exception {
         provision("2496934", null).andExpect(status().isForbidden());
         provision("2496934", ADMIN_SECRET + "x").andExpect(status().isForbidden());

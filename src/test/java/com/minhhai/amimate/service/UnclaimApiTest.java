@@ -2,15 +2,22 @@ package com.minhhai.amimate.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class UnclaimApiTest extends DeviceApiTestBase {
+    @Autowired private TransactionTemplate tx;
     private long owner;
 
     @BeforeEach
@@ -61,6 +68,28 @@ class UnclaimApiTest extends DeviceApiTestBase {
         unclaim(owner, PASSWORD).andExpect(status().isNoContent());
         claim(other, PIN).andExpect(status().isOk());
         assertEquals(other, device().get("owner_id"));
+    }
+
+    @Test
+    void late_unclaim_cannot_erase_the_next_owner() throws Exception {
+        long next = createUser("b@example.com");
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<Integer> late = tx.execute(s -> {
+                jdbc.queryForList("select id from device for update");
+                var call = pool.submit(() -> unclaim(owner, PASSWORD).andReturn().getResponse().getStatus());
+                waitUntilSomeoneWaitsForALock();
+                jdbc.update("update device set owner_id = ?", next);
+                return call;
+            });
+            assertEquals(404, late.get());
+        }
+        assertEquals(next, device().get("owner_id"));
+    }
+
+    private void waitUntilSomeoneWaitsForALock() {
+        await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(20)).until(() ->
+                jdbc.queryForObject("select count(*) from pg_stat_activity where wait_event_type = 'Lock'",
+                        Integer.class) > 0);
     }
 
     @Test

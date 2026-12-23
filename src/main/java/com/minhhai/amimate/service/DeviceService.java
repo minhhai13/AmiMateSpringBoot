@@ -3,6 +3,7 @@ package com.minhhai.amimate.service;
 import com.minhhai.amimate.dto.request.ClaimDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
 import com.minhhai.amimate.dto.response.DeviceResponse;
+import com.minhhai.amimate.entity.AppUser;
 import com.minhhai.amimate.entity.Device;
 import com.minhhai.amimate.exception.ApiException;
 import com.minhhai.amimate.exception.WrongPinException;
@@ -70,9 +71,15 @@ public class DeviceService {
      */
     @Transactional(noRollbackFor = WrongPinException.class)
     public DeviceResponse claimDevice(long userId, ClaimDeviceRequest req) {
+        // JWT còn hạn nhưng tài khoản đã bị xóa: 401 để app đăng xuất.
+        AppUser user = users.findById(userId).orElseThrow(() ->
+                new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản không còn tồn tại. Vui lòng đăng nhập lại."));
         Device device = devices.findByAgentIdForUpdate(Long.valueOf(req.deviceId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị này trong hệ thống"));
         if (device.getOwner() != null) {
+            if (device.getOwner().getId() == userId) {
+                return DeviceResponse.from(device);   // bấm lại sau khi mất mạng: lần trước đã thành công
+            }
             throw new ApiException(HttpStatus.CONFLICT, "Robot này đã được liên kết với tài khoản khác");
         }
 
@@ -94,7 +101,7 @@ public class DeviceService {
         }
 
         clearWrongPins(device);
-        device.setOwner(users.getReferenceById(userId));
+        device.setOwner(user);
         device.setClaimedAt(now);
         return DeviceResponse.from(device);
     }
