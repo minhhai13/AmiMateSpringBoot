@@ -32,10 +32,17 @@ public final class MailTemplates {
                 IGNORE + " Mật khẩu của bạn chưa bị thay đổi.");
     }
 
+    public static Mail passwordReset() {
+        return passwordChanged("Mọi thiết bị đang đăng nhập đã được đăng xuất.");
+    }
+
     public static Mail passwordChanged() {
+        return passwordChanged("Các thiết bị khác đã được đăng xuất.");
+    }
+
+    private static Mail passwordChanged(String devices) {
         return mail("Mật khẩu AmiMate đã được đổi", "Mật khẩu đã được đổi",
-                "Mật khẩu tài khoản AmiMate của bạn vừa được đổi. Mọi thiết bị đang đăng nhập đã được đăng xuất.",
-                null, NOT_YOU);
+                "Mật khẩu tài khoản AmiMate của bạn vừa được đổi. " + devices, null, NOT_YOU);
     }
 
     public static Mail passwordLocked() {

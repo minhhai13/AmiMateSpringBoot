@@ -396,6 +396,15 @@ Thay cho Task 8 Step 4 và Task 14 Step 4. **Hỏi Product Owner trước từng
 8. (!) Thử xóa **một** cuộc chat trên app với robot demo.
 9. Merge `rebuild` vào `main`, sau khi Product Owner xác nhận Render đã tắt.
 
+**24/12/2026:** đã xong bước 1 đến 4 và 6. Theo ý Product Owner, dùng `create` một lần thay cho xóa bảng rồi `update`, và không tạo nhánh sao lưu.
+
+## Bổ sung sau kế hoạch: đổi mật khẩu trong Cài đặt
+
+- `POST /api/v1/account/password` nhận `currentPassword`, `newPassword`; không đổi database.
+- Thiết bị đang dùng nhận JWT mới, các thiết bị khác bị đăng xuất, có email báo.
+- Sai mật khẩu hiện tại 5 lần thì chờ 15 phút, tính theo tài khoản. Không mở khóa các thao tác quan trọng: chỉ đặt lại qua email mới mở được.
+- App: Cài đặt → Đổi mật khẩu, trong đó có "Quên mật khẩu?" dẫn tới màn hình lấy lại mật khẩu bằng email. Sai mã thì vẫn đăng nhập; đổi xong thì phải đăng nhập lại.
+
 ## Không nằm trong kế hoạch này
 
 Google Play còn cần các việc sau, làm sau Phase 2:

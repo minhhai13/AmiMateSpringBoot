@@ -1,6 +1,7 @@
 package com.minhhai.amimate.service;
 
 import com.minhhai.amimate.dto.response.AuthResponse;
+import com.minhhai.amimate.dto.request.ChangePasswordRequest;
 import com.minhhai.amimate.dto.request.LoginRequest;
 import com.minhhai.amimate.dto.request.RegisterRequest;
 import com.minhhai.amimate.dto.request.ResetPasswordRequest;
@@ -92,7 +93,30 @@ public class AuthService {
         if (users.resetPassword(email, encoder.encode(req.newPassword())) == 0) throw new WrongCodeException();
         limiter.clear(emailAndIpKey(email, ip));
         limiter.clear(emailKey(email));
-        mailer.send(email, MailTemplates.passwordChanged());
+        mailer.send(email, MailTemplates.passwordReset());
+    }
+
+    /** Thiết bị đang đổi nhận JWT mới; mọi thiết bị khác bị đăng xuất. Không trả 401 khi sai mật khẩu, vì app sẽ đăng xuất. */
+    public AuthResponse changePassword(long userId, ChangePasswordRequest req) {
+        requireShortEnough(req.newPassword());
+        if (req.newPassword().equals(req.currentPassword())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
+        String attempts = "change-password:" + userId;
+        Duration wait = limiter.tryUse(List.of(new Limit(attempts, 5, Duration.ofMinutes(15))));
+        if (!wait.isZero()) throw new TooManyAttemptsException(wait);
+
+        AppUser user = users.findById(userId).orElseThrow(PasswordGuard::accountGone);
+        if (!encoder.matches(req.currentPassword(), user.getPasswordHash())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mật khẩu hiện tại không đúng");
+        }
+        int version = user.getTokenVersion();
+        if (users.changePassword(userId, version, encoder.encode(req.newPassword())) == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "Mật khẩu vừa được đổi ở nơi khác. Vui lòng đăng nhập lại.");
+        }
+        limiter.clear(attempts);
+        mailer.send(user.getEmail(), MailTemplates.passwordChanged());
+        return tokenFor(userId, version + 1);
     }
 
     /**
@@ -172,6 +196,10 @@ public class AuthService {
     }
 
     private AuthResponse tokenFor(AppUser user) {
-        return new AuthResponse(jwtService.generate(user.getId(), user.getTokenVersion()), jwtService.getExpirationSeconds());
+        return tokenFor(user.getId(), user.getTokenVersion());
+    }
+
+    private AuthResponse tokenFor(long userId, int tokenVersion) {
+        return new AuthResponse(jwtService.generate(userId, tokenVersion), jwtService.getExpirationSeconds());
     }
 }

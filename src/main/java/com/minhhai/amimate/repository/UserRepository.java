@@ -26,6 +26,18 @@ public interface UserRepository extends JpaRepository<AppUser, Long> {
             where u.email = :email""")
     int resetPassword(@Param("email") String email, @Param("hash") String hash);
 
+    /**
+     * Đổi mật khẩu khi biết mật khẩu cũ. Không mở khóa các thao tác quan trọng: chỉ email mới mở được.
+     *
+     * @return 0 khi mật khẩu vừa được đổi ở nơi khác
+     */
+    @Transactional
+    @Modifying
+    @Query("""
+            update AppUser u set u.passwordHash = :hash, u.tokenVersion = u.tokenVersion + 1
+            where u.id = :id and u.tokenVersion = :version""")
+    int changePassword(@Param("id") long id, @Param("version") int version, @Param("hash") String hash);
+
     @Query("select u.tokenVersion from AppUser u where u.id = :id")
     Optional<Integer> findTokenVersion(@Param("id") long id);
 }

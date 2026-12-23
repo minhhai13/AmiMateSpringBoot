@@ -50,6 +50,7 @@ Tiền tố `/api/v1`. Trừ nhóm `/auth` và provision, mọi API cần `Autho
 | `GET /devices` | Robot của tôi |
 | `POST /devices/{deviceId}/unclaim` | Gỡ robot, cần mật khẩu, sai 3 lần thì khóa 1 ngày. PIN được giữ. `deleteHistory: true` xóa vĩnh viễn chat và trí nhớ, cả trên Xiaozhi; gọi lại đến khi `done` |
 | `DELETE /devices/{deviceId}/chats/{chatId}` | Xóa vĩnh viễn một chat, cả trên Xiaozhi |
+| `POST /account/password` | Đổi mật khẩu khi đang đăng nhập, cần mật khẩu hiện tại. Trả JWT mới cho thiết bị này, các thiết bị khác bị đăng xuất. Sai 5 lần thì chờ 15 phút |
 | `POST /account/delete` | Xóa tài khoản cùng dữ liệu của mọi robot, cần mật khẩu; gọi lại đến khi `done` |
 | `GET /devices/{deviceId}/chats?before=&size=` | Danh sách chat, mới nhất trước |
 | `POST /devices/{deviceId}/sync?auto=` | Lấy chat mới từ Xiaozhi, trả luôn trang đầu của danh sách |
