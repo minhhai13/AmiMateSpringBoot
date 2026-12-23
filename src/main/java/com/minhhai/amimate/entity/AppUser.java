@@ -28,6 +28,14 @@ public class AppUser {
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
 
+    /** Số lần sai liên tiếp khi hỏi lại mật khẩu trước thao tác quan trọng. */
+    @ColumnDefault("0")
+    @Column(name = "wrong_password_count", nullable = false)
+    private int wrongPasswordCount;
+
+    @Column(name = "password_locked_until")
+    private Instant passwordLockedUntil;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

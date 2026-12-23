@@ -37,15 +37,18 @@ Test cần Docker Desktop đang bật (PostgreSQL tạm, không gọi Xiaozhi th
 
 ## API
 
-Tiền tố `/api/v1`. Trừ đăng ký, đăng nhập và provision, mọi API cần `Authorization: Bearer <JWT>`.
+Tiền tố `/api/v1`. Trừ nhóm `/auth` và provision, mọi API cần `Authorization: Bearer <JWT>`.
 
 | API | Việc |
 |---|---|
-| `POST /auth/register`, `POST /auth/login` | Đăng ký, đăng nhập |
+| `POST /auth/register/code` | Gửi mã 6 số để đăng ký. Trả lời như nhau dù email đã có tài khoản hay chưa |
+| `POST /auth/register` | Tạo tài khoản, cần mã trong email |
+| `POST /auth/login` | Đăng nhập. Sai 5 lần thì chờ 15 phút |
+| `POST /auth/password/code`, `POST /auth/password/reset` | Lấy lại mật khẩu bằng mã trong email. Mọi thiết bị bị đăng xuất |
 | `POST /devices/provision` | Đăng ký robot, cần header `X-Admin-Secret` |
 | `POST /devices/claim` | Liên kết robot bằng PIN. Sai 5 lần thì khóa 15 phút |
 | `GET /devices` | Robot của tôi |
-| `POST /devices/{deviceId}/unclaim` | Gỡ robot, cần mật khẩu. PIN và lịch sử chat được giữ |
+| `POST /devices/{deviceId}/unclaim` | Gỡ robot, cần mật khẩu, sai 3 lần thì khóa 1 ngày. PIN và lịch sử chat được giữ |
 | `GET /devices/{deviceId}/chats?before=&size=` | Danh sách chat, mới nhất trước |
 | `POST /devices/{deviceId}/sync?auto=` | Lấy chat mới từ Xiaozhi, trả luôn trang đầu của danh sách |
 | `GET /devices/{deviceId}/chats/{chatId}/messages?before=&size=` | Tin nhắn, mới nhất trước |

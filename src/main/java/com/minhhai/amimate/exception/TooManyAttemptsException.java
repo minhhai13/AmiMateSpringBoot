@@ -10,7 +10,7 @@ public class TooManyAttemptsException extends ApiException {
     }
 
     /** Làm tròn lên, để thử lại đúng lúc là được. */
-    static String readable(Duration wait) {
+    public static String readable(Duration wait) {
         long seconds = Math.max(1, wait.plusMillis(999).toSeconds());
         if (seconds <= 60) return seconds + " giây";
         long minutes = (seconds + 59) / 60;

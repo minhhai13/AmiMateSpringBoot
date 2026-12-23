@@ -30,7 +30,7 @@ class UnclaimApiTest extends DeviceApiTestBase {
     @Test
     void wrong_password_returns_400_not_401() throws Exception {
         unclaim(owner, "password2").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Mật khẩu không đúng"));
+                .andExpect(jsonPath("$.detail").value("Mật khẩu không đúng. Bạn còn 2 lần thử."));
         unclaim(owner, "").andExpect(status().isBadRequest());
         assertEquals(owner, device().get("owner_id"));
     }

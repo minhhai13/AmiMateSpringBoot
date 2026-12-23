@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -31,12 +32,17 @@ public class DeviceService {
     private final DeviceRepository devices;
     private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final PasswordGuard passwords;
+    private final TransactionTemplate tx;
     private final Clock clock;
 
-    public DeviceService(DeviceRepository devices, UserRepository users, PasswordEncoder encoder, Clock clock) {
+    public DeviceService(DeviceRepository devices, UserRepository users, PasswordEncoder encoder,
+                         PasswordGuard passwords, TransactionTemplate tx, Clock clock) {
         this.devices = devices;
         this.users = users;
         this.encoder = encoder;
+        this.passwords = passwords;
+        this.tx = tx;
         this.clock = clock;
     }
 
@@ -106,17 +112,17 @@ public class DeviceService {
         return DeviceResponse.from(device);
     }
 
-    /** Giữ nguyên PIN và lịch sử chat. Sai mật khẩu trả 400, vì app tự đăng xuất khi nhận 401. */
-    @Transactional
+    /** Giữ nguyên PIN và lịch sử chat. Người lạ nhận 404 và không làm tăng số lần sai mật khẩu. */
     public void unclaim(long userId, long agentId, String password) {
-        Device device = devices.findByAgentIdForUpdate(agentId)
-                .filter(d -> d.getOwner() != null && d.getOwner().getId() == userId)
-                .orElseThrow(DeviceService::notFound);
-        if (!encoder.matches(password, device.getOwner().getPasswordHash())) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Mật khẩu không đúng");
-        }
-        device.setOwner(null);
-        device.setClaimedAt(null);
+        requireOwned(userId, agentId);
+        passwords.check(userId, password);
+        tx.executeWithoutResult(s -> {
+            Device device = devices.findByAgentIdForUpdate(agentId)
+                    .filter(d -> d.getOwner() != null && d.getOwner().getId() == userId)
+                    .orElseThrow(DeviceService::notFound);
+            device.setOwner(null);
+            device.setClaimedAt(null);
+        });
     }
 
     public List<DeviceResponse> listMine(long userId) {
