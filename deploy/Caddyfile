@@ -1,0 +1,5 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS cho tên miền này.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy backend:8080
+}

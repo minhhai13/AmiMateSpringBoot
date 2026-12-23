@@ -25,7 +25,8 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 | 6 | Xong | `74a59a8` |
 | 7 | Xong | `53d50dd` |
 | 8 | Xong, đã review độc lập và sửa, 121/121 test Backend đạt | `961e54a` và commit `fix: address independent review of tasks 5-8` |
-| 9–14 | Chưa bắt đầu | – |
+| 9 | Xong, 289 MB sau tải | `build: slim container for 1 GB host` |
+| 10–14 | Chưa bắt đầu | – |
 
 **Khi làm tiếp:**
 1. Kiểm tra Product Owner đã duyệt kế hoạch này chưa. Chưa thì không sửa code.
@@ -499,11 +500,13 @@ void opening_still_tries_after_5_bad_syncs()
 
 **Files:** Modify `Dockerfile`, `README.md`; Create `.dockerignore`, `deploy/{compose.yaml,Caddyfile,.env.example}`
 
-- [ ] **Step 1:** `Dockerfile`: bước build dùng `FROM --platform=$BUILDPLATFORM` để Maven không phải chạy giả lập x86 trên máy Mac; chạy bằng `eclipse-temurin:21-jre-alpine`, user không phải root, `JAVA_TOOL_OPTIONS` đúng các cờ JVM ở mục 11. `.dockerignore` loại `.env`, `.git`, `target`, `*.md`.
-- [ ] **Step 2:** `compose.yaml`: Backend `mem_limit: 512m`, Caddy `mem_limit: 96m`, `restart: unless-stopped`, giới hạn log `10m` × 3 file. `.env.example` chỉ có tên biến, không có giá trị.
-- [ ] **Step 3:** Build `docker build --platform linux/amd64 -t amimate-be .`, rồi xác nhận image không chứa `.env`: `docker run --rm --entrypoint ls amimate-be -la /app`.
-- [ ] **Step 4:** Build thêm bản arm64 để đo RAM, vì chạy giả lập x86 cho số đo sai. Chạy cùng một PostgreSQL tạm, kiểm tra `GET /health` trả 200; lặp lại với `SPRING_JPA_HIBERNATE_DDL_AUTO=validate`; ghi lại `docker stats` khi rảnh và sau 2.500 lượt đọc. Mong đợi: dưới 460 MB, không bị dừng.
-- [ ] **Step 5:** Viết lại `README.md`: biến môi trường, API mới, cách thêm robot, cách đổi token. Commit `build: slim container for 1 GB host`.
+- [x] **Step 1:** `Dockerfile`: bước build dùng `FROM --platform=$BUILDPLATFORM` để Maven không phải chạy giả lập x86 trên máy Mac; chạy bằng `eclipse-temurin:21-jre-alpine`, user không phải root, `JAVA_TOOL_OPTIONS` đúng các cờ JVM ở mục 11. `.dockerignore` loại `.env`, `.git`, `target`, `*.md`.
+- [x] **Step 2:** `compose.yaml`: Backend `mem_limit: 512m`, Caddy `mem_limit: 96m`, `restart: unless-stopped`, giới hạn log `10m` × 3 file. `.env.example` chỉ có tên biến, không có giá trị.
+- [x] **Step 3:** Build `docker build --platform linux/amd64 -t amimate-be .`, rồi xác nhận image không chứa `.env`: `docker run --rm --entrypoint ls amimate-be -la /app`.
+- [x] **Step 4:** Build thêm bản arm64 để đo RAM, vì chạy giả lập x86 cho số đo sai. Chạy cùng một PostgreSQL tạm, kiểm tra `GET /health` trả 200; lặp lại với `SPRING_JPA_HIBERNATE_DDL_AUTO=validate`; ghi lại `docker stats` khi rảnh và sau 2.500 lượt đọc. Mong đợi: dưới 460 MB, không bị dừng.
+- [x] **Step 5:** Viết lại `README.md`: biến môi trường, API mới, cách thêm robot, cách đổi token. Commit `build: slim container for 1 GB host`.
+
+**Kết quả đo (23/12/2026, container arm64 trên máy Mac, giới hạn 512 MB):** 241 MB khi rảnh; 289 MB sau khi đồng bộ 300 chat và 2.650 lượt gọi với 20 kết nối cùng lúc; không lỗi, không bị dừng. Khởi động 3 giây. Chế độ `validate` chạy được. Vẫn phải đo lại trên EC2.
 
 ---
 

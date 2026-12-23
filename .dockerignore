@@ -1,0 +1,4 @@
+# Chỉ cho phép đúng những gì cần để build, để không file bí mật nào lọt vào image.
+*
+!pom.xml
+!src
