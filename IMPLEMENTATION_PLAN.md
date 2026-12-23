@@ -489,6 +489,8 @@ void opening_still_tries_after_5_bad_syncs()
 - [x] **Step 3:** Tách phần tải một chat thành `loadOnce(PendingChat, Instant deadline)`, dùng chung cho Task 7, gộp yêu cầu trùng bằng `ConcurrentHashMap<Long, CompletableFuture<Void>>` theo `sessionId`, luôn gỡ khỏi map khi xong. Controller chỉ gọi `ensureDownloaded` khi không có `before`, sau đó mới đọc qua `ChatQueryService` (kiểm tra chủ lại lần nữa).
 - [x] **Step 4:** Chạy `./mvnw test`, mong đợi PASS toàn bộ. Commit `feat: load missing chat on open`. **Dừng, báo cáo Product Owner.**
 
+**Kết quả chạy với Xiaozhi thật (23/12/2026, Product Owner cho phép, chỉ đọc, database tạm):** robot `2496934` có 21 chat, 247 tin; mọi tin, tiêu đề, giờ và thứ tự khớp với dữ liệu gốc. Số request đúng thiết kế: lần đầu 22, không có gì mới 1, bấm lại ngay 0, mở chat chưa tải 1, 2 chat mới cộng 1 chat đổi số tin 4. Token sai chữ ký: Xiaozhi trả 401, app nhận 503, lần sau không gọi nữa, vẫn đọc được chat cũ. Log không có token hay nội dung chat. Chưa thử được: chat trên 100 tin (dài nhất 24) và chat vừa nói xong với robot (Task 14).
+
 ---
 
 ### Task 9: Đóng gói cho máy 1 GB
