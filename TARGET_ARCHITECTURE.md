@@ -565,6 +565,9 @@ Giữ Riverpod, GoRouter, Dio và cấu trúc theo tính năng.
 - Bỏ dòng "N cuộc trò chuyện" ở đầu danh sách, vì phân trang mới không đếm tổng.
 - Sau khi đồng bộ, app **hợp nhất** trang đầu vào danh sách theo `chatId`, không làm mất vị trí đang cuộn. Nếu trang đầu không trùng chat nào với danh sách đang có (hơn 30 chat mới) thì thay cả danh sách, để không khuyết ở giữa.
 - Lỗi mạng: giữ nội dung đang xem, báo ngắn.
+- Tự đồng bộ mà không có gì mới thì không hiện thông báo.
+- Tải trang cũ hơn bị lỗi thì chờ phụ huynh chạm để thử lại, không tự gọi theo mỗi lần cuộn.
+- Robot bị gỡ ở điện thoại khác: lần đồng bộ kế tiếp nhận 404, app xóa chat của robot đó khỏi RAM.
 - Màn hình danh sách chat ghi rõ: "Cuộc trò chuyện sẽ hiện sau khi bé nói xong".
 - Hộp thoại unclaim cảnh báo người claim sau xem được chat cũ.
 - Thời gian chờ của app giữ 15 giây.
@@ -580,7 +583,7 @@ Giữ Riverpod, GoRouter, Dio và cấu trúc theo tính năng.
 | Mạng | Chỉ mở 80 và 443. Quản trị qua Session Manager hoặc SSH giới hạn IP |
 | Image | Build ngoài EC2, kiến trúc x86; JRE 21, user thường |
 | JVM | Heap tối đa 200 MB, Serial GC, xem phần Bộ nhớ |
-| Secret | File môi trường trên server, chỉ root đọc được, không commit |
+| Secret | File `backend.env` trên server, chỉ root đọc được, không commit. File `.env` chỉ chứa tên miền |
 | Đổi token Xiaozhi | Sửa file môi trường rồi khởi động lại container |
 | Log | Giới hạn dung lượng và số file |
 | Chi phí | Đặt cảnh báo ngân sách trước khi tạo máy |
@@ -637,6 +640,8 @@ server.tomcat.threads.min-spare=4
 ```
 
 Docker: Backend `mem_limit: 512m`, Caddy `mem_limit: 96m`, cả hai `restart: unless-stopped`. Khi hết bộ nhớ, JVM thoát và được khởi động lại thay vì treo; trạng thái đồng bộ nằm trong DB nên không mất.
+
+**Đo lại với Backend mới (23/12/2026, container arm64 trên máy Mac, PostgreSQL thật):** 241 MB khi rảnh, 289 MB sau 300 chat và 2.650 lượt gọi, thấp hơn dự kiến 410 MB ở trên. Vẫn phải đo trên EC2.
 
 **Cách đo trước khi quyết định:**
 

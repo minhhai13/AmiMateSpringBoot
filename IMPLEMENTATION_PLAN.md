@@ -26,7 +26,10 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 | 7 | Xong | `53d50dd` |
 | 8 | Xong, đã review độc lập và sửa, 121/121 test Backend đạt | `961e54a` và commit `fix: address independent review of tasks 5-8` |
 | 9 | Xong, 289 MB sau tải | `build: slim container for 1 GB host` |
-| 10–14 | Chưa bắt đầu | – |
+| 10 | Xong | app `475bc1b` |
+| 11, 12 | Xong, làm chung một commit | app `0f2f0e5` |
+| 13 | Xong, đã review độc lập và sửa, 91/91 test app đạt, đã bấm thử trên iPhone ảo | app `c4274c0` và commit `fix: address independent review of tasks 10-13` |
+| 14 | Chưa bắt đầu, cần Product Owner nói chuyện với robot | – |
 
 **Khi làm tiếp:**
 1. Kiểm tra Product Owner đã duyệt kế hoạch này chưa. Chưa thì không sửa code.
@@ -537,7 +540,7 @@ class ChatRepository {
 }
 ```
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```dart
 test('parses chats, messages and sync result from the spec examples', ...);  // đúng JSON ở mục 8
@@ -549,8 +552,8 @@ test('parses claimedAt', ...);
 testWidgets('robot id of 19 digits is rejected in the form', ...);
 ```
 
-- [ ] **Step 2:** Chạy `flutter test test/features/chat_log/chat_repository_test.dart`. Mong đợi: FAIL. Cài đặt, chạy lại, mong đợi PASS.
-- [ ] **Step 3:** Commit `feat: models and repository for the new chat API`.
+- [x] **Step 2:** Chạy `flutter test test/features/chat_log/chat_repository_test.dart`. Mong đợi: FAIL. Cài đặt, chạy lại, mong đợi PASS.
+- [x] **Step 3:** Commit `feat: models and repository for the new chat API`.
 
 ---
 
@@ -573,7 +576,7 @@ class ChatListController {
 }
 ```
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```dart
 // merge_chats_test
@@ -593,14 +596,14 @@ testWidgets('503 from the server does not sign the user out', ...);
 test('signing out clears cached chats before another account signs in', ...);
 ```
 
-- [ ] **Step 2:** Chạy `flutter test test/features/chat_log`. Mong đợi: các test mới FAIL.
-- [ ] **Step 3:** Cài đặt.
+- [x] **Step 2:** Chạy `flutter test test/features/chat_log`. Mong đợi: các test mới FAIL.
+- [x] **Step 3:** Cài đặt.
   - Mỗi lần vào màn hình đều gọi `sync(auto: true)`; Backend quyết định có gọi Xiaozhi hay không. Kết quả luôn kèm trang đầu nên không cần gọi thêm API đọc danh sách.
   - Tự đồng bộ trong `initState` sau khi có dữ liệu DB, và trong `AppLifecycleListener.onResume` khi đây là màn hình trên cùng.
   - `app.dart` lắng nghe `authControllerProvider`; chuyển sang `unauthenticated` thì `invalidate` `chatListProvider`.
   - Trong `chat_history_test.dart`, xóa các test của màn hình danh sách cũ; giữ test đoạn chat đến Task 12. Đoạn chat vẫn dùng code cũ cho đến Task 12.
   - Phụ đề mỗi chat: "N tin nhắn · ngày giờ". Bỏ dòng đếm tổng. Quay về từ chat "Chưa tải" thì gọi `reloadFirstPage()`.
-- [ ] **Step 4:** Chạy lại, mong đợi PASS. Commit `feat: chat list with background sync`.
+- [x] **Step 4:** Chạy lại, mong đợi PASS. Commit `feat: chat list with background sync`.
 
 ---
 
@@ -612,7 +615,7 @@ test('signing out clears cached chats before another account signs in', ...);
 
 **Interfaces — Produces:** `chatConversationProvider` theo khóa `({String deviceId, int chatId})`, không autoDispose; `ChatConversationController.loadOlder()`, `retry()`
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```dart
 testWidgets('newest message is at the bottom, each message has its own bubble and time', ...);
@@ -627,9 +630,9 @@ testWidgets('changed messageCount in the list makes the chat reload once', ...);
 test('signing out clears cached conversations', ...);
 ```
 
-- [ ] **Step 2:** Chạy `flutter test test/features/chat_log`, mong đợi FAIL.
-- [ ] **Step 3:** Cài đặt. `ChatListController` `invalidate` đoạn chat khi `messageCount` của nó đổi; `app.dart` `invalidate` thêm `chatConversationProvider` khi đăng xuất. Đường dẫn `chatId` không phải số thì hiện lỗi thay vì văng app. Chạy lại, mong đợi PASS.
-- [ ] **Step 4:** Chạy `flutter analyze` (không cảnh báo) và `flutter test` (PASS toàn bộ). Commit `feat: message-level conversation screen`.
+- [x] **Step 2:** Chạy `flutter test test/features/chat_log`, mong đợi FAIL.
+- [x] **Step 3:** Cài đặt. `ChatListController` `invalidate` đoạn chat khi `messageCount` của nó đổi; `app.dart` `invalidate` thêm `chatConversationProvider` khi đăng xuất. Đường dẫn `chatId` không phải số thì hiện lỗi thay vì văng app. Chạy lại, mong đợi PASS.
+- [x] **Step 4:** Chạy `flutter analyze` (không cảnh báo) và `flutter test` (PASS toàn bộ). Commit `feat: message-level conversation screen`.
 
 ---
 
@@ -641,7 +644,7 @@ test('signing out clears cached conversations', ...);
 
 **Interfaces — Produces:** `Future<void> DeviceRepository.unclaim(String deviceId, String password)`
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```dart
 testWidgets('card shows claimedAt', ...);
@@ -651,8 +654,8 @@ testWidgets('success removes the device and clears its cached chats', ...);
 testWidgets('password field is cleared when the dialog closes', ...);
 ```
 
-- [ ] **Step 2:** Chạy `flutter test test/features/device`, mong đợi FAIL; cài đặt với menu "Gỡ liên kết robot" trên thẻ robot; chạy lại, mong đợi PASS.
-- [ ] **Step 3:** `flutter analyze` và `flutter test` đều sạch. Commit `feat: unclaim device`. **Dừng, báo cáo Product Owner.**
+- [x] **Step 2:** Chạy `flutter test test/features/device`, mong đợi FAIL; cài đặt với menu "Gỡ liên kết robot" trên thẻ robot; chạy lại, mong đợi PASS.
+- [x] **Step 3:** `flutter analyze` và `flutter test` đều sạch. Commit `feat: unclaim device`. **Dừng, báo cáo Product Owner.**
 
 ---
 
