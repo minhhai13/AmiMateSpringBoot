@@ -2,8 +2,10 @@ package com.minhhai.amimate.service;
 
 import com.minhhai.amimate.dto.response.SyncResponse;
 import com.minhhai.amimate.dto.response.SyncResponse.SyncStatus;
+import com.minhhai.amimate.exception.ApiException;
 import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.BadData;
 import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.TokenRejected;
+import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.Unavailable;
 import com.minhhai.amimate.service.ChatStore.PendingChat;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -15,11 +17,16 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Điều phối đồng bộ. Không giữ transaction khi gọi mạng; ghi log không kèm nội dung chat. */
@@ -28,6 +35,8 @@ public class ChatSyncService {
     private static final Logger log = LoggerFactory.getLogger(ChatSyncService.class);
     /** Không bắt đầu request mới sau mốc này, để cả lượt nằm trong 15 giây chờ của app. */
     private static final Duration TIME_LIMIT = Duration.ofSeconds(8);
+    /** Request cuối bắt đầu ngay trước mốc trên còn mất tối đa chừng này: 2 giây kết nối, 4 giây đọc. */
+    private static final Duration LAST_REQUEST = Duration.ofSeconds(6);
     private static final int FIRST_PAGE = 30;
 
     private final DeviceService devices;
@@ -36,6 +45,8 @@ public class ChatSyncService {
     private final ChatQueryService query;
     private final SyncState state;
     private final Clock clock;
+    /** Các chat đang được tải, theo ID dòng chat_session. */
+    private final Map<Long, CompletableFuture<Void>> loading = new ConcurrentHashMap<>();
     private final ExecutorService loaders = Executors.newFixedThreadPool(4,
             Thread.ofPlatform().name("chat-loader-", 1).factory());
 
@@ -103,7 +114,7 @@ public class ChatSyncService {
     /** Lỗi của một chat không làm hỏng cả lượt: chat đó giữ trạng thái chờ. */
     private boolean tryLoad(PendingChat chat, Instant deadline, AtomicBoolean tokenRejected) {
         try {
-            load(chat, deadline);
+            loadOnce(chat.sessionId(), deadline);
             return true;
         } catch (TokenRejected e) {
             tokenRejected.set(true);
@@ -116,9 +127,62 @@ public class ChatSyncService {
         return false;
     }
 
-    private void load(PendingChat chat, Instant deadline) {
-        store.saveContent(chat, fetcher.fetchMessages(chat.xiaozhiChatId(), deadline));
-        state.clearBadData(chat.sessionId());
+    /**
+     * Gọi khi phụ huynh mở một chat: nếu chưa tải đủ thì tải ngay, thay vì hiện trang trống.
+     * Tải lỗi mà chat đã có nội dung cũ thì bỏ qua lỗi.
+     */
+    public void ensureDownloaded(long userId, long agentId, long chatId) {
+        var chat = query.requireChat(userId, agentId, chatId);
+        if (chat.isDownloaded()) return;
+        ApiException error = new Unavailable();
+        if (state.mayOpen(chat.getId())) {
+            try {
+                loadOnce(chat.getId(), clock.instant().plus(TIME_LIMIT));
+                return;
+            } catch (RuntimeException e) {
+                state.recordOpenFailure(chat.getId());
+                log.warn("Mở chat nhưng chưa tải được: chatId={}, lỗi={}", chatId, e.getClass().getSimpleName());
+                if (e instanceof ApiException known) error = known;
+            }
+        }
+        // Đọc lại: có thể vừa có nội dung, hoặc robot vừa bị gỡ khỏi tài khoản này.
+        if (query.requireChat(userId, agentId, chatId).getMessageCount() == null) throw error;
+    }
+
+    /** Tải một chat. Nếu chat đó đang được tải ở nơi khác thì chờ và dùng chung kết quả. */
+    private void loadOnce(long sessionId, Instant deadline) {
+        var mine = new CompletableFuture<Void>();
+        var running = loading.putIfAbsent(sessionId, mine);
+        if (running != null) {
+            join(running, deadline);
+            return;
+        }
+        try {
+            // Đọc lại sau khi giữ chỗ, vì một lần tải khác có thể vừa xong.
+            store.pendingChat(sessionId).ifPresent(chat -> {
+                store.saveContent(chat, fetcher.fetchMessages(chat.xiaozhiChatId(), deadline));
+                state.clearBadData(sessionId);
+            });
+            mine.complete(null);
+        } catch (Throwable e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            loading.remove(sessionId);
+        }
+    }
+
+    private void join(CompletableFuture<Void> running, Instant deadline) {
+        try {
+            running.get(Duration.between(clock.instant(), deadline.plus(LAST_REQUEST)).toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Unavailable();
+        } catch (TimeoutException e) {
+            throw new Unavailable();
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof RuntimeException cause ? cause : new IllegalStateException(e.getCause());
+        }
     }
 
     private static void logFailure(PendingChat chat, RuntimeException e) {

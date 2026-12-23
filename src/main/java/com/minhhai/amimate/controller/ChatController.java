@@ -46,6 +46,8 @@ public class ChatController {
             @AuthenticationPrincipal Long userId, @PathVariable long deviceId, @PathVariable long chatId,
             @RequestParam(required = false) Long before,
             @RequestParam(defaultValue = "50") @Min(1) @Max(100) int size) {
+        // Cuộn lên xem tin cũ chỉ đọc DB.
+        if (before == null) sync.ensureDownloaded(userId, deviceId, chatId);
         return query.messages(userId, deviceId, chatId, before, size);
     }
 }

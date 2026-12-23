@@ -3,6 +3,7 @@ package com.minhhai.amimate.service;
 import com.minhhai.amimate.entity.MessageRole;
 import com.minhhai.amimate.integration.xiaozhi.XiaozhiClient;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** Mọi thao tác ghi chat. Mỗi hàm là một transaction và không gọi mạng. */
@@ -29,6 +31,9 @@ public class ChatStore {
     public record SaveListResult(int newChats, List<ChangedChat> changedChats) {}
 
     private record Known(long sessionId, String title, Integer remoteMsgCount) {}
+
+    private static final RowMapper<PendingChat> PENDING = (rs, i) ->
+            new PendingChat(rs.getLong(1), rs.getLong(2), rs.getObject(3, Integer.class));
 
     private final JdbcTemplate jdbc;
 
@@ -90,7 +95,15 @@ public class ChatStore {
         return jdbc.query("""
                         select id, xiaozhi_chat_id, remote_msg_count from chat_session
                         where device_id = ? and not downloaded order by xiaozhi_chat_id desc""",
-                (rs, i) -> new PendingChat(rs.getLong(1), rs.getLong(2), rs.getObject(3, Integer.class)), deviceId);
+                PENDING, deviceId);
+    }
+
+    /** Rỗng nếu chat đã tải đủ. */
+    @Transactional(readOnly = true)
+    public Optional<PendingChat> pendingChat(long sessionId) {
+        return jdbc.query("""
+                        select id, xiaozhi_chat_id, remote_msg_count from chat_session
+                        where id = ? and not downloaded""", PENDING, sessionId).stream().findFirst();
     }
 
     /**
