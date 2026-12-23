@@ -3,6 +3,7 @@ package com.minhhai.amimate.service;
 import com.minhhai.amimate.dto.request.ClaimDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
 import com.minhhai.amimate.dto.response.DeviceResponse;
+import com.minhhai.amimate.dto.response.EraseResponse;
 import com.minhhai.amimate.entity.AppUser;
 import com.minhhai.amimate.entity.Device;
 import com.minhhai.amimate.exception.ApiException;
@@ -33,15 +34,20 @@ public class DeviceService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final PasswordGuard passwords;
+    private final HistoryEraser eraser;
+    private final ChatStore store;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public DeviceService(DeviceRepository devices, UserRepository users, PasswordEncoder encoder,
-                         PasswordGuard passwords, TransactionTemplate tx, Clock clock) {
+    DeviceService(DeviceRepository devices, UserRepository users, PasswordEncoder encoder,
+                         PasswordGuard passwords, HistoryEraser eraser, ChatStore store, TransactionTemplate tx,
+                         Clock clock) {
         this.devices = devices;
         this.users = users;
         this.encoder = encoder;
         this.passwords = passwords;
+        this.eraser = eraser;
+        this.store = store;
         this.tx = tx;
         this.clock = clock;
     }
@@ -78,8 +84,8 @@ public class DeviceService {
     @Transactional(noRollbackFor = WrongPinException.class)
     public DeviceResponse claimDevice(long userId, ClaimDeviceRequest req) {
         // JWT còn hạn nhưng tài khoản đã bị xóa: 401 để app đăng xuất.
-        AppUser user = users.findById(userId).orElseThrow(() ->
-                new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản không còn tồn tại. Vui lòng đăng nhập lại."));
+        // Khóa tài khoản trước robot, cùng thứ tự với khi xóa tài khoản.
+        AppUser user = users.findByIdForUpdate(userId).orElseThrow(PasswordGuard::accountGone);
         Device device = devices.findByAgentIdForUpdate(Long.valueOf(req.deviceId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị này trong hệ thống"));
         if (device.getOwner() != null) {
@@ -112,17 +118,27 @@ public class DeviceService {
         return DeviceResponse.from(device);
     }
 
-    /** Giữ nguyên PIN và lịch sử chat. Người lạ nhận 404 và không làm tăng số lần sai mật khẩu. */
+    /** Gỡ robot, giữ nguyên PIN và lịch sử chat. Người lạ nhận 404 và không làm tăng số lần sai mật khẩu. */
     public void unclaim(long userId, long agentId, String password) {
         requireOwned(userId, agentId);
         passwords.check(userId, password);
-        tx.executeWithoutResult(s -> {
-            Device device = devices.findByAgentIdForUpdate(agentId)
-                    .filter(d -> d.getOwner() != null && d.getOwner().getId() == userId)
-                    .orElseThrow(DeviceService::notFound);
-            device.setOwner(null);
-            device.setClaimedAt(null);
-        });
+        tx.executeWithoutResult(s -> release(userId, agentId, false));
+    }
+
+    /** Như trên, nhưng xóa vĩnh viễn chat và trí nhớ. Chưa xóa xong thì robot vẫn thuộc về chủ hiện tại. */
+    public EraseResponse eraseAndUnclaim(long userId, long agentId, String password) {
+        var robot = new HistoryEraser.Robot(requireOwned(userId, agentId).getId(), agentId);
+        passwords.check(userId, password);
+        return eraser.eraseAll(List.of(robot), () -> tx.executeWithoutResult(s -> release(userId, agentId, true)));
+    }
+
+    private void release(long userId, long agentId, boolean deleteHistory) {
+        Device device = devices.findByAgentIdForUpdate(agentId)
+                .filter(d -> d.getOwner() != null && d.getOwner().getId() == userId)
+                .orElseThrow(DeviceService::notFound);
+        if (deleteHistory) store.deleteHistory(device.getId());
+        device.setOwner(null);
+        device.setClaimedAt(null);
     }
 
     public List<DeviceResponse> listMine(long userId) {

@@ -21,4 +21,10 @@ public interface DeviceRepository extends JpaRepository<Device, Long> {
     Optional<Device> findByAgentIdForUpdate(@Param("agentId") Long agentId);
 
     List<Device> findByOwner_IdOrderByCreatedAtDesc(Long ownerId);
+
+    List<Device> findByOwner_IdOrderById(Long ownerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from Device d where d.owner.id = :ownerId order by d.id")
+    List<Device> findOwnedForUpdate(@Param("ownerId") Long ownerId);
 }

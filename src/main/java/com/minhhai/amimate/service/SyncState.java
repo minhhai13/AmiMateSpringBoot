@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Giới hạn thời gian và bộ đếm, chỉ nằm trong RAM: restart làm mất các giá trị này nhưng không mất dữ liệu. */
 @Component
@@ -17,7 +18,7 @@ class SyncState {
     private static final Duration REOPEN_LIMIT = Duration.ofSeconds(3);
     private static final int MAX_BAD_DATA = 5;
 
-    private record ListSync(Instant startedAt, boolean running) {}
+    private record ListSync(Instant startedAt, boolean running, boolean erasing) {}
 
     private record OpenFailure(Instant at, ApiException error) {}
 
@@ -36,13 +37,30 @@ class SyncState {
     boolean tryStartList(long deviceId, boolean auto) {
         Instant now = clock.instant();
         Duration limit = auto ? AUTO_LIMIT : manualLimit;
-        ListSync mine = new ListSync(now, true);
+        ListSync mine = new ListSync(now, true, false);
         return listSyncs.compute(deviceId, (id, last) ->
                 last != null && (last.running() || now.isBefore(last.startedAt().plus(limit))) ? last : mine) == mine;
     }
 
-    void finishList(long deviceId) {
-        listSyncs.computeIfPresent(deviceId, (id, last) -> new ListSync(last.startedAt(), false));
+    /** Giữ robot để xóa dữ liệu; false nếu đang có lượt đồng bộ hoặc lượt xóa khác. Trong lúc giữ, đồng bộ bị từ chối. */
+    boolean tryStartErase(long deviceId) {
+        var started = new AtomicBoolean();
+        listSyncs.compute(deviceId, (id, last) -> {
+            if (last != null && last.running()) return last;
+            started.set(true);
+            return new ListSync(last == null ? Instant.EPOCH : last.startedAt(), true, true);
+        });
+        return started.get();
+    }
+
+    boolean isErasing(long deviceId) {
+        ListSync last = listSyncs.get(deviceId);
+        return last != null && last.running() && last.erasing();
+    }
+
+    /** Kết thúc lượt đồng bộ hoặc lượt xóa. */
+    void finish(long deviceId) {
+        listSyncs.computeIfPresent(deviceId, (id, last) -> new ListSync(last.startedAt(), false, false));
     }
 
     void recordBadData(long sessionId) {

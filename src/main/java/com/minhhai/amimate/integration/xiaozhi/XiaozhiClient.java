@@ -23,4 +23,13 @@ public interface XiaozhiClient {
 
     /** Tin cũ nhất trước, chỉ gồm user và assistant; page bắt đầu từ 1. */
     Page<Message> listMessages(long chatId, int page, Instant deadline);
+
+    /** Xóa vĩnh viễn. Chat không còn trên Xiaozhi cũng là thành công. */
+    void deleteChat(long agentId, long chatId, Instant deadline);
+
+    /** Chỉ trả ID; nội dung trí nhớ không được giữ lại. */
+    List<Long> listMemoryIds(long agentId, Instant deadline);
+
+    /** Xóa vĩnh viễn. Mục không còn trên Xiaozhi cũng là thành công. */
+    void deleteMemory(long agentId, long memoryId, Instant deadline);
 }

@@ -46,6 +46,13 @@ public final class MailTemplates {
                 NOT_YOU);
     }
 
+    public static Mail accountDeleted() {
+        return mail("Tài khoản AmiMate đã được xóa", "Tài khoản đã được xóa",
+                "Tài khoản AmiMate dùng email này, cùng các cuộc trò chuyện và trí nhớ của robot, đã được xóa theo yêu cầu.",
+                null, "Robot vẫn có thể được liên kết lại bằng mã PIN trên hộp.",
+                "Nếu không phải bạn yêu cầu, hãy đổi mật khẩu email này, vì có thể người khác đã biết mật khẩu của bạn.");
+    }
+
     private static Mail mail(String subject, String title, String intro, String code, String... notes) {
         var text = new StringBuilder("Chào bạn,\n\n").append(intro).append("\n\n");
         var html = new StringBuilder();

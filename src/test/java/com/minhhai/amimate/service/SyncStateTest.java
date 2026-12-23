@@ -14,7 +14,7 @@ class SyncStateTest {
 
     private void syncOnce(boolean auto) {
         assertTrue(state.tryStartList(1, auto));
-        state.finishList(1);
+        state.finish(1);
     }
 
     @Test
@@ -39,7 +39,7 @@ class SyncStateTest {
         clock.advance(Duration.ofMinutes(10));
         assertFalse(state.tryStartList(1, false));
         assertFalse(state.tryStartList(1, true));
-        state.finishList(1);
+        state.finish(1);
         syncOnce(false);
         assertFalse(state.tryStartList(1, false));
     }

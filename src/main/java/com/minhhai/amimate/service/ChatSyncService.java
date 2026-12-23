@@ -76,7 +76,7 @@ public class ChatSyncService {
                     : newChats > 0 || loadedAny ? SyncStatus.UPDATED : SyncStatus.NO_CHANGE;
             return response(status, newChats, pending, userId, agentId);
         } finally {
-            state.finishList(deviceId);
+            state.finish(deviceId);
         }
     }
 
@@ -150,6 +150,10 @@ public class ChatSyncService {
     public void ensureDownloaded(long userId, long agentId, long chatId) {
         var chat = query.requireChat(userId, agentId, chatId);
         if (chat.isDownloaded()) return;
+        if (state.isErasing(devices.requireOwned(userId, agentId).getId())) {
+            if (chat.getMessageCount() == null) throw HistoryEraser.busy();
+            return;
+        }
         ApiException error = state.recentOpenFailure(chat.getId());
         if (error == null) {
             try {

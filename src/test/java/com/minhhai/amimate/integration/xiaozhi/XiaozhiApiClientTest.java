@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.ConfigDataApplicationContextInitial
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -42,6 +43,7 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -377,5 +379,76 @@ class XiaozhiApiClientTest {
         assertTrue(output.getAll().contains("WARN"));
         assertFalse(output.getAll().contains("bí mật"));
         assertFalse(output.getAll().contains(token));
+    }
+
+    private static final String DELETE_CHAT = BASE + "/api/agents/2496934/chats/88720701";
+    private static final String MEMORIES = BASE + "/api/agents/2496934/memories";
+
+    private static String memories(String fields) {
+        return "{\"success\":true,\"data\":{" + fields + "},\"message\":\"Get agent memories successfully\"}";
+    }
+
+    @Test
+    void deletes_use_the_same_token_and_accept_the_real_responses() {
+        server.expect(requestTo(DELETE_CHAT)).andExpect(method(HttpMethod.DELETE)).andExpect(header("Authorization", "Bearer abc"))
+                .andRespond(withSuccess("{\"success\":true,\"message\":\"Delete chat successfully\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(MEMORIES + "/5230331")).andExpect(method(HttpMethod.DELETE))
+                .andRespond(withSuccess("{\"success\":true,\"data\":{\"deleted\":1},\"message\":\"Delete agent memory successfully\"}",
+                        MediaType.APPLICATION_JSON));
+        var client = client("abc");
+        client.deleteChat(2496934, 88720701, soon());
+        client.deleteMemory(2496934, 5230331, soon());
+        server.verify();
+    }
+
+    @Test
+    void delete_errors() {
+        var client = client("abc");
+        server.expect(requestTo(DELETE_CHAT)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        assertDoesNotThrow(() -> client.deleteChat(2496934, 88720701, soon()));
+        server.reset();
+        server.expect(requestTo(DELETE_CHAT)).andRespond(withSuccess("{\"success\":false}", MediaType.APPLICATION_JSON));
+        assertThrows(BadData.class, () -> client.deleteChat(2496934, 88720701, soon()));
+        server.reset();
+        server.expect(requestTo(DELETE_CHAT)).andRespond(withStatus(HttpStatus.FORBIDDEN));
+        assertThrows(BadData.class, () -> client.deleteChat(2496934, 88720701, soon()));
+        server.reset();
+        server.expect(requestTo(DELETE_CHAT)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+        assertThrows(Unavailable.class, () -> client.deleteChat(2496934, 88720701, soon()));
+        server.reset();
+        server.expect(requestTo(DELETE_CHAT)).andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+        assertThrows(TokenRejected.class, () -> client.deleteChat(2496934, 88720701, soon()));
+        assertThrows(TokenRejected.class, () -> client.deleteMemory(2496934, 1, soon()));   // đang tạm nghỉ sau 401
+        server.verify();
+    }
+
+    @Test
+    void memory_ids_come_from_both_lists_and_content_is_not_logged(CapturedOutput output) {
+        String real = memories("""
+                "memoryEnabled":true,"status":"ready","count":3,
+                "profile":[{"id":11,"target":"profile","content":"bí mật 1","updated_at":"2026-10-25T21:25:13.000Z"}],
+                "context":[{"id":12,"target":"context","content":"bí mật 2","updated_at":"2026-10-15T21:14:49.000Z"},
+                           {"id":13,"target":"context","content":"bí mật 3","updated_at":"2026-10-25T21:25:13.000Z"}]""");
+        var client = client("abc");
+        server.expect(requestTo(MEMORIES)).andExpect(method(HttpMethod.GET)).andRespond(withSuccess(real, MediaType.APPLICATION_JSON));
+        assertEquals(List.of(11L, 12L, 13L), client.listMemoryIds(2496934, soon()));
+
+        for (String odd : List.of(real.replace("\"count\":3", "\"count\":4"),           // có nhóm ta chưa biết
+                real.replace("\"context\"", "\"other\""), "{\"success\":true}", "{bí mật")) {
+            server.reset();
+            server.expect(requestTo(MEMORIES)).andRespond(withSuccess(odd, MediaType.APPLICATION_JSON));
+            assertThrows(BadData.class, () -> client.listMemoryIds(2496934, soon()), odd);
+        }
+        assertFalse(output.getAll().contains("bí mật"));
+    }
+
+    @Test
+    void no_memories() {
+        var client = client("abc");
+        for (String none : List.of("\"memoryEnabled\":true,\"count\":0,\"profile\":[],\"context\":[]", "\"memoryEnabled\":false")) {
+            server.reset();
+            server.expect(requestTo(MEMORIES)).andRespond(withSuccess(memories(none), MediaType.APPLICATION_JSON));
+            assertEquals(List.of(), client.listMemoryIds(2496934, soon()));
+        }
     }
 }

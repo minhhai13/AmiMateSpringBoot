@@ -5,6 +5,7 @@ import com.minhhai.amimate.dto.request.UnclaimDeviceRequest;
 import com.minhhai.amimate.dto.request.ProvisionDeviceRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
 import com.minhhai.amimate.dto.response.DeviceResponse;
+import com.minhhai.amimate.dto.response.EraseResponse;
 import com.minhhai.amimate.exception.ApiException;
 import com.minhhai.amimate.security.AdminSecretVerifier;
 import com.minhhai.amimate.service.DeviceService;
@@ -44,11 +45,15 @@ public class DeviceController {
         return deviceService.claimDevice(userId, req);
     }
 
+    /** Giữ dữ liệu: 204. Xóa dữ liệu: 200 kèm tiến độ, gọi lại đến khi done. */
     @PostMapping("/{deviceId}/unclaim")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void unclaim(@AuthenticationPrincipal Long userId, @PathVariable long deviceId,
-                        @Valid @RequestBody UnclaimDeviceRequest req) {
+    public ResponseEntity<EraseResponse> unclaim(@AuthenticationPrincipal Long userId, @PathVariable long deviceId,
+                                                 @Valid @RequestBody UnclaimDeviceRequest req) {
+        if (req.wantsDeletion()) {
+            return ResponseEntity.ok(deviceService.eraseAndUnclaim(userId, deviceId, req.password()));
+        }
         deviceService.unclaim(userId, deviceId, req.password());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping

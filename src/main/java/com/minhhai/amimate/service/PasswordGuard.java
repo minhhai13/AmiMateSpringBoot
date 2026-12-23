@@ -51,7 +51,7 @@ public class PasswordGuard {
     private Result verify(long userId, String password) {
         AppUser user = users.findByIdForUpdate(userId).orElse(null);
         if (user == null) {
-            return new Result(new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản không còn tồn tại. Vui lòng đăng nhập lại."), null);
+            return new Result(accountGone(), null);
         }
         Instant now = clock.instant();
         Instant until = user.getPasswordLockedUntil();
@@ -72,6 +72,11 @@ public class PasswordGuard {
         user.setWrongPasswordCount(wrong);
         return new Result(new ApiException(HttpStatus.BAD_REQUEST,
                 "Mật khẩu không đúng. Bạn còn " + (MAX_WRONG - wrong) + " lần thử."), null);
+    }
+
+    /** 401 để app đăng xuất. */
+    static ApiException accountGone() {
+        return new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản không còn tồn tại. Vui lòng đăng nhập lại.");
     }
 
     private static ApiException locked(Duration left) {

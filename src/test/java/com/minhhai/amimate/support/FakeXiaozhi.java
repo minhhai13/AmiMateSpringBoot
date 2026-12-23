@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongConsumer;
 
 /** Xiaozhi giả trong RAM, cư xử như API thật đã đo: chat mới nhất trước, tin cũ nhất trước, có total. */
 public class FakeXiaozhi implements XiaozhiClient {
@@ -32,7 +33,9 @@ public class FakeXiaozhi implements XiaozhiClient {
     private final Clock clock;
     private final Map<Long, TreeMap<Long, StoredChat>> agents = new TreeMap<>();
     private final Map<Long, RuntimeException> chatErrors = new ConcurrentHashMap<>();
+    private final Map<Long, List<Long>> memories = new TreeMap<>();
     private volatile RuntimeException listError;
+    private volatile LongConsumer deleteHook;
     private volatile Hook hook;
     private int requests;
     private long nextMessageId;
@@ -44,6 +47,8 @@ public class FakeXiaozhi implements XiaozhiClient {
     public synchronized void reset() {
         agents.clear();
         chatErrors.clear();
+        memories.clear();
+        deleteHook = null;
         listError = null;
         hook = null;
         requests = 0;
@@ -101,7 +106,20 @@ public class FakeXiaozhi implements XiaozhiClient {
         this.hook = hook;
     }
 
+    public synchronized void addMemories(long agentId, Long... ids) {
+        memories.computeIfAbsent(agentId, a -> new ArrayList<>()).addAll(List.of(ids));
+    }
+
+    /** Chạy trước khi xóa một chat hoặc một mục trí nhớ, nhận ID; ném exception để giả lỗi. */
+    public void onDelete(LongConsumer hook) {
+        deleteHook = hook;
+    }
+
     // Kiểm tra
+
+    public synchronized List<Long> memoryIds(long agentId) {
+        return List.copyOf(memories.getOrDefault(agentId, List.of()));
+    }
 
     /** Số request từ lần hỏi trước. */
     public synchronized int takeRequests() {
@@ -141,6 +159,38 @@ public class FakeXiaozhi implements XiaozhiClient {
             return page(chat.messages.values(), page,
                     chat.wrongTotal != null ? chat.wrongTotal : chat.messages.size());
         }
+    }
+
+    @Override
+    public void deleteChat(long agentId, long chatId, Instant deadline) {
+        beforeDelete(chatId, deadline);
+        synchronized (this) {
+            agents.getOrDefault(agentId, new TreeMap<>()).remove(chatId);
+        }
+    }
+
+    @Override
+    public List<Long> listMemoryIds(long agentId, Instant deadline) {
+        before(true, agentId, 1, deadline);
+        if (listError != null) throw listError;
+        return memoryIds(agentId);
+    }
+
+    @Override
+    public void deleteMemory(long agentId, long memoryId, Instant deadline) {
+        beforeDelete(memoryId, deadline);
+        synchronized (this) {
+            memories.getOrDefault(agentId, new ArrayList<>()).remove((Object) memoryId);
+        }
+    }
+
+    private void beforeDelete(long id, Instant deadline) {
+        if (!clock.instant().isBefore(deadline)) throw new DeadlineReached();
+        synchronized (this) {
+            requests++;
+        }
+        LongConsumer current = deleteHook;
+        if (current != null) current.accept(id);
     }
 
     private void before(boolean isList, long id, int page, Instant deadline) {

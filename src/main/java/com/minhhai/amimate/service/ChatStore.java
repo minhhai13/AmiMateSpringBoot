@@ -5,6 +5,7 @@ import com.minhhai.amimate.integration.xiaozhi.XiaozhiClient;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -125,6 +126,26 @@ public class ChatStore {
                          where id = ?
                         returning downloaded""",
                 Boolean.class, chat.sessionId(), chat.remoteMsgCount(), chat.sessionId());
+    }
+
+    /**
+     * Xóa mọi chat của robot. Gọi trong transaction của người gọi. Khóa các chat trước, để một chat đang được
+     * tải dở không ghi thêm tin vào giữa chừng.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteHistory(long deviceId) {
+        jdbc.queryForList("select id from chat_session where device_id = ? order by id for update", Long.class, deviceId);
+        jdbc.update("delete from chat_message where session_id in (select id from chat_session where device_id = ?)", deviceId);
+        jdbc.update("delete from chat_session where device_id = ?", deviceId);
+    }
+
+    @Transactional
+    public void deleteChat(long deviceId, long chatId) {
+        jdbc.queryForList("select id from chat_session where device_id = ? and xiaozhi_chat_id = ? for update",
+                Long.class, deviceId, chatId).forEach(sessionId -> {
+            jdbc.update("delete from chat_message where session_id = ?", sessionId);
+            jdbc.update("delete from chat_session where id = ?", sessionId);
+        });
     }
 
     private Map<Long, Known> known(long deviceId, List<XiaozhiClient.Chat> chats) {

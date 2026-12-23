@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
@@ -37,6 +38,9 @@ public class XiaozhiApiClient implements XiaozhiClient {
     private static final int MAX_CONCURRENT = 4;
     private static final Duration PAUSE_AFTER_401 = Duration.ofSeconds(60);
     private static final Duration EXPIRY_WARNING = Duration.ofHours(24);
+
+    /** Chỉ lệnh xóa phân biệt lỗi này; với lệnh đọc, nó vẫn là dữ liệu không dùng được. */
+    private static class NotFound extends BadData {}
 
     private final RestClient http;
     private final ObjectMapper json;
@@ -71,18 +75,58 @@ public class XiaozhiApiClient implements XiaozhiClient {
                 node -> new Message(id(node), text(node, "role"), content(node), createdAt(node)));
     }
 
+    @Override
+    public void deleteChat(long agentId, long chatId, Instant deadline) {
+        delete(uri -> uri.path("/api/agents/{agentId}/chats/{chatId}").build(agentId, chatId), deadline);
+    }
+
+    @Override
+    public void deleteMemory(long agentId, long memoryId, Instant deadline) {
+        delete(uri -> uri.path("/api/agents/{agentId}/memories/{memoryId}").build(agentId, memoryId), deadline);
+    }
+
+    @Override
+    public List<Long> listMemoryIds(long agentId, Instant deadline) {
+        JsonNode data = successful(request(HttpMethod.GET,
+                uri -> uri.path("/api/agents/{agentId}/memories").build(agentId), deadline)).path("data");
+        JsonNode profile = data.path("profile");
+        JsonNode context = data.path("context");
+        JsonNode enabled = data.path("memoryEnabled");
+        if (enabled.isBoolean() && !enabled.booleanValue() && !profile.isArray() && !context.isArray()) return List.of();
+        require(profile.isArray(), "profile");
+        require(context.isArray(), "context");
+        // Lệch nghĩa là Xiaozhi có thêm nhóm trí nhớ mà ta chưa biết; bỏ sót thì trí nhớ của chủ cũ còn lại.
+        JsonNode count = data.path("count");
+        require(count.isInt() && count.intValue() == profile.size() + context.size(), "count");
+        List<Long> ids = new ArrayList<>();
+        for (JsonNode node : profile) ids.add(id(node));
+        for (JsonNode node : context) ids.add(id(node));
+        return List.copyOf(ids);
+    }
+
+    private void delete(Function<UriBuilder, URI> uri, Instant deadline) {
+        try {
+            successful(request(HttpMethod.DELETE, uri, deadline));
+        } catch (NotFound e) {
+            // Đã bị xóa từ trước.
+        }
+    }
+
     private <T> Page<T> get(Function<UriBuilder, UriBuilder> path, int page, Instant deadline,
                             Function<JsonNode, T> mapper) {
+        return parse(request(HttpMethod.GET,
+                uri -> path.apply(uri).queryParam("page", page).queryParam("pageSize", PAGE_SIZE).build(), deadline), mapper);
+    }
+
+    private byte[] request(HttpMethod method, Function<UriBuilder, URI> uri, Instant deadline) {
         checkToken();
-        byte[] body;
         waitForSlot(deadline);
         try {
             checkToken();   // có thể vừa bị từ chối trong lúc chờ
-            body = send(uri -> path.apply(uri).queryParam("page", page).queryParam("pageSize", PAGE_SIZE).build());
+            return send(method, uri);
         } finally {
             slots.release();
         }
-        return parse(body, mapper);
     }
 
     private void waitForSlot(Instant deadline) {
@@ -97,10 +141,10 @@ public class XiaozhiApiClient implements XiaozhiClient {
         }
     }
 
-    private byte[] send(Function<UriBuilder, URI> uri) {
+    private byte[] send(HttpMethod method, Function<UriBuilder, URI> uri) {
         ResponseEntity<byte[]> response;
         try {
-            response = http.get().uri(uri)
+            response = http.method(method).uri(uri)
                     .accept(MediaType.APPLICATION_JSON)
                     .headers(h -> h.setBearerAuth(token))
                     .retrieve()
@@ -112,6 +156,7 @@ public class XiaozhiApiClient implements XiaozhiClient {
                 pausedUntil = clock.instant().plus(PAUSE_AFTER_401);
                 throw new TokenRejected();
             }
+            if (status == 404) throw new NotFound();
             throw status >= 500 || status == 429 || status == 408 ? new Unavailable() : new BadData();
         } catch (RuntimeException e) {
             // Bắt mọi lỗi: message có thể chứa cả header Authorization nên không được để lọt ra log chung.
@@ -126,16 +171,21 @@ public class XiaozhiApiClient implements XiaozhiClient {
     }
 
     private <T> Page<T> parse(byte[] body, Function<JsonNode, T> mapper) {
+        JsonNode data = successful(body).path("data");
+        JsonNode list = data.path("list");
+        JsonNode total = data.path("pagination").path("total");
+        require(list.isArray(), "list");
+        require(total.isInt() && total.intValue() >= 0, "total");
+        List<T> items = new ArrayList<>(list.size());
+        for (JsonNode node : list) items.add(mapper.apply(node));
+        return new Page<>(List.copyOf(items), total.intValue());
+    }
+
+    private JsonNode successful(byte[] body) {
         try {
             JsonNode root = json.readTree(body);
-            JsonNode list = root.path("data").path("list");
-            JsonNode total = root.path("data").path("pagination").path("total");
             require(root.path("success").asBoolean(false), "success");
-            require(list.isArray(), "list");
-            require(total.isInt() && total.intValue() >= 0, "total");
-            List<T> items = new ArrayList<>(list.size());
-            for (JsonNode node : list) items.add(mapper.apply(node));
-            return new Page<>(List.copyOf(items), total.intValue());
+            return root;
         } catch (JacksonException e) {
             throw badData("không phải JSON");
         }

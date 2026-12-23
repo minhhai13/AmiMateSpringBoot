@@ -6,6 +6,7 @@ import com.minhhai.amimate.integration.xiaozhi.XiaozhiExceptions.Unavailable;
 import com.minhhai.amimate.support.FakeXiaozhi;
 import com.minhhai.amimate.support.MutableClock;
 import org.junit.jupiter.api.BeforeEach;
+import com.minhhai.amimate.support.ReadOnlyXiaozhi;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -52,7 +53,7 @@ class ChatFetcherTest {
     /** Xiaozhi trả đúng các trang cho trước, để tạo response sai mà bản giả bình thường không tạo ra. */
     @SafeVarargs
     private static ChatFetcher scripted(XiaozhiClient.Page<XiaozhiClient.Message>... pages) {
-        return new ChatFetcher(new XiaozhiClient() {
+        return new ChatFetcher(new ReadOnlyXiaozhi() {
             public Page<Chat> listChats(long agentId, int page, Instant deadline) {
                 throw new UnsupportedOperationException();
             }
@@ -112,7 +113,7 @@ class ChatFetcherTest {
     }
 
     private static ChatFetcher listing(List<List<Long>> pages, int total) {
-        return new ChatFetcher(new XiaozhiClient() {
+        return new ChatFetcher(new ReadOnlyXiaozhi() {
             public Page<Chat> listChats(long agentId, int page, Instant deadline) {
                 return new Page<>(pages.get(page - 1).stream()
                         .map(id -> new Chat(id, null, null, Instant.EPOCH)).toList(), total);
