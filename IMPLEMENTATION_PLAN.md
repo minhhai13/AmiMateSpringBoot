@@ -21,7 +21,11 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 | 2 | Xong | `6a13ace` |
 | 3 | Xong | `3f536ff` |
 | 4 | Xong, đã review độc lập và sửa, 50/50 test Backend đạt | `1b24c67` và commit `fix: address independent review…` |
-| 5–14 | Chưa bắt đầu | – |
+| 5 | Xong | `61b643a` |
+| 6 | Xong | `74a59a8` |
+| 7 | Xong | `53d50dd` |
+| 8 | Xong, đã review độc lập và sửa, 121/121 test Backend đạt | `961e54a` và commit `fix: address independent review of tasks 5-8` |
+| 9–14 | Chưa bắt đầu | – |
 
 **Khi làm tiếp:**
 1. Kiểm tra Product Owner đã duyệt kế hoạch này chưa. Chưa thì không sửa code.
@@ -36,6 +40,7 @@ Cập nhật bảng này sau mỗi task, để biết đang ở đâu.
 - Java 21.0.9, Maven 3.10.0 qua `./mvnw`, Flutter 3.47.6, Docker 29.1.3 (arm64), đã tải image `postgres:17-alpine`.
 - `.env` của Backend có `DB_HOST` (trỏ về máy local, không phải Neon), `JWT_SECRET`, `ADMIN_SECRET`; không có `DB_PASSWORD` và `XIAOZHI_BEARER_TOKEN`. Không in giá trị ra màn hình.
 - Spring Boot 4: `@AutoConfigureMockMvc` nằm trong `org.springframework.boot.webmvc.test.autoconfigure`; Jackson 3 dùng package `tools.jackson`. Testcontainers 2: lớp `org.testcontainers.postgresql.PostgreSQLContainer`.
+- Chạy toàn bộ test Backend nhanh hơn: `./mvnw -o test -DforkCount=3` (khoảng 40 giây).
 - macOS không có lệnh `timeout`; zsh không tự tách từ trong `$BIEN`.
 - Mốc test trước khi sửa: Backend 29/29 (chưa tính `AmiMateApplicationTests` cần database), app 46/46, `flutter analyze` sạch.
 
@@ -283,7 +288,7 @@ public interface XiaozhiClient {
 
 - Trong `XiaozhiExceptions`: `Unavailable` (502, mạng hoặc 5xx), `BadData` (502, sai cấu trúc hoặc không đạt kiểm tra), `TokenRejected` (503), `DeadlineReached` (502). Tất cả kế thừa `ApiException`.
 
-- [ ] **Step 1: Viết test thất bại** (dùng `MockRestServiceServer`; test cuối dùng `com.sun.net.httpserver.HttpServer`)
+- [x] **Step 1: Viết test thất bại** (dùng `MockRestServiceServer`; test cuối dùng `com.sun.net.httpserver.HttpServer`)
 
 ```java
 void list_uses_page_size_100_and_reads_total_and_created_at()
@@ -300,9 +305,9 @@ void slow_server_fails_within_6_seconds()
 void log_never_contains_token_or_message_content()              // OutputCaptureExtension
 ```
 
-- [ ] **Step 2:** Chạy `./mvnw test -Dtest=XiaozhiApiClientTest`. Mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt. `Semaphore(4, true)` với `tryAcquire` đến `deadline`. Đọc `exp` từ phần payload của JWT khi khởi động; còn dưới 24 giờ thì ghi cảnh báo, không ghi token. Nhận 401 thì nhớ mốc và từ chối trong 60 giây.
-- [ ] **Step 4:** Chạy lại, mong đợi PASS. Commit `feat: rewrite Xiaozhi client with deadline and token checks`.
+- [x] **Step 2:** Chạy `./mvnw test -Dtest=XiaozhiApiClientTest`. Mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt. `Semaphore(4, true)` với `tryAcquire` đến `deadline`. Đọc `exp` từ phần payload của JWT khi khởi động; còn dưới 24 giờ thì ghi cảnh báo, không ghi token. Nhận 401 thì nhớ mốc và từ chối trong 60 giây.
+- [x] **Step 4:** Chạy lại, mong đợi PASS. Commit `feat: rewrite Xiaozhi client with deadline and token checks`.
 
 ---
 
@@ -335,7 +340,7 @@ CursorPage<ChatResponse> chats(long userId, long agentId, Long before, int size)
 CursorPage<MessageResponse> messages(long userId, long agentId, long chatId, Long before, int size);
 ```
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```java
 // ChatStoreTest
@@ -360,8 +365,8 @@ void anonymous_gets_401()
 void role_values_are_USER_and_ASSISTANT()
 ```
 
-- [ ] **Step 2:** Chạy `./mvnw test -Dtest='ChatStoreTest,ChatReadApiTest'`. Mong đợi: FAIL.
-- [ ] **Step 3:** Cài đặt. Ghi tin bằng `JdbcTemplate.batchUpdate` với `INSERT ... ON CONFLICT DO NOTHING`. Đánh dấu bằng:
+- [x] **Step 2:** Chạy `./mvnw test -Dtest='ChatStoreTest,ChatReadApiTest'`. Mong đợi: FAIL.
+- [x] **Step 3:** Cài đặt. Ghi tin bằng `JdbcTemplate.batchUpdate` với `INSERT ... ON CONFLICT DO NOTHING`. Đánh dấu bằng:
 
 ```sql
 update chat_session
@@ -372,7 +377,7 @@ returning downloaded
 ```
 
 Đọc `size + 1` dòng để biết `hasMore`. API: `GET /api/v1/devices/{deviceId}/chats` (mặc định 30), `GET .../chats/{chatId}/messages` (mặc định 50). Ở task này API tin nhắn chỉ đọc DB.
-- [ ] **Step 4:** Chạy lại, mong đợi PASS. Commit `feat: chat storage and read API`.
+- [x] **Step 4:** Chạy lại, mong đợi PASS. Commit `feat: chat storage and read API`.
 
 ---
 
@@ -409,7 +414,7 @@ enum SyncStatus { UPDATED, NO_CHANGE, COOLDOWN, PARTIAL }
 
 - `FakeXiaozhi implements XiaozhiClient` (test): chat trong RAM, đếm request, đặt được tỷ lệ lỗi, xóa chat hoặc tin giữa hai trang, thêm tin vào chat, đổi `msgCount`, chặn một request đến khi test cho chạy.
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```java
 // ChatFetcherTest
@@ -443,17 +448,17 @@ void random_histories_never_lose_messages()                 // 300 lịch sử, 
 void sync_other_users_device_returns_404_and_calls_nothing()
 ```
 
-- [ ] **Step 2:** Chạy `./mvnw test -Dtest='ChatFetcherTest,SyncStateTest,ChatSyncApiTest'`. Mong đợi: FAIL.
-- [ ] **Step 3:** Cài `ChatFetcher.fetchList` đúng theo mã giả ở mục 5.2 và `fetchMessages` theo mục 5.4. Không tự thử lại.
-- [ ] **Step 4:** Cài `ChatSyncService.sync`:
+- [x] **Step 2:** Chạy `./mvnw test -Dtest='ChatFetcherTest,SyncStateTest,ChatSyncApiTest'`. Mong đợi: FAIL.
+- [x] **Step 3:** Cài `ChatFetcher.fetchList` đúng theo mã giả ở mục 5.2 và `fetchMessages` theo mục 5.4. Không tự thử lại.
+- [x] **Step 4:** Cài `ChatSyncService.sync`:
   1. `requireOwned`, rồi `tryStartList`; không được thì trả `COOLDOWN` kèm trang đầu.
   2. `deadline = now + 8 giây`; `fetchList` → `saveList`.
   3. `pending` lọc bằng `mayAutoLoad`, nộp vào một `ExecutorService` cố định 4 thread dùng chung toàn server (đóng khi tắt ứng dụng).
   4. Mỗi chat: `fetchMessages` → `saveContent`. `BadData` → `recordBadData`; `TokenRejected` → bỏ các chat còn lại; lỗi khác → giữ chờ.
   5. `finishList` trong `finally`. `pendingChats` không tính chat đã thôi tự tải. Trạng thái: `PARTIAL` nếu còn chờ; `UPDATED` nếu có chat mới hoặc vừa tải nội dung; còn lại `NO_CHANGE`.
   6. Ngay sau `saveList`, với mỗi `ChangedChat`: gọi `clearBadData` và ghi cảnh báo chỉ gồm `chatId` cùng hai con số. Chỉ đồng bộ danh sách mới tăng bộ đếm 5 lần; mở chat bị lỗi thì không tăng.
-- [ ] **Step 5:** `POST /api/v1/devices/{deviceId}/sync?auto=false`. Chạy lại, mong đợi PASS.
-- [ ] **Step 6:** Commit `feat: chat list sync with 1+N requests`.
+- [x] **Step 5:** `POST /api/v1/devices/{deviceId}/sync?auto=false`. Chạy lại, mong đợi PASS.
+- [x] **Step 6:** Commit `feat: chat list sync with 1+N requests`.
 
 ---
 
@@ -465,7 +470,7 @@ void sync_other_users_device_returns_404_and_calls_nothing()
 
 **Interfaces — Produces:** `void ChatSyncService.ensureDownloaded(long userId, long agentId, long chatId)`
 
-- [ ] **Step 1: Viết test thất bại**
+- [x] **Step 1: Viết test thất bại**
 
 ```java
 void opening_downloaded_chat_uses_0_requests()
@@ -480,9 +485,9 @@ void unclaim_during_download_hides_chat_from_former_owner()   // chặn FakeXiao
 void opening_still_tries_after_5_bad_syncs()
 ```
 
-- [ ] **Step 2:** Chạy `./mvnw test -Dtest=OpenChatApiTest`. Mong đợi: FAIL.
-- [ ] **Step 3:** Tách phần tải một chat thành `loadOnce(PendingChat, Instant deadline)`, dùng chung cho Task 7, gộp yêu cầu trùng bằng `ConcurrentHashMap<Long, CompletableFuture<Void>>` theo `sessionId`, luôn gỡ khỏi map khi xong. Controller chỉ gọi `ensureDownloaded` khi không có `before`, sau đó mới đọc qua `ChatQueryService` (kiểm tra chủ lại lần nữa).
-- [ ] **Step 4:** Chạy `./mvnw test`, mong đợi PASS toàn bộ. Commit `feat: load missing chat on open`. **Dừng, báo cáo Product Owner.**
+- [x] **Step 2:** Chạy `./mvnw test -Dtest=OpenChatApiTest`. Mong đợi: FAIL.
+- [x] **Step 3:** Tách phần tải một chat thành `loadOnce(PendingChat, Instant deadline)`, dùng chung cho Task 7, gộp yêu cầu trùng bằng `ConcurrentHashMap<Long, CompletableFuture<Void>>` theo `sessionId`, luôn gỡ khỏi map khi xong. Controller chỉ gọi `ensureDownloaded` khi không có `before`, sau đó mới đọc qua `ChatQueryService` (kiểm tra chủ lại lần nữa).
+- [x] **Step 4:** Chạy `./mvnw test`, mong đợi PASS toàn bộ. Commit `feat: load missing chat on open`. **Dừng, báo cáo Product Owner.**
 
 ---
 
