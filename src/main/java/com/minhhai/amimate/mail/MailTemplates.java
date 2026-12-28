@@ -4,6 +4,8 @@ import com.minhhai.amimate.mail.Mailer.Mail;
 import org.springframework.web.util.HtmlUtils;
 
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Mọi mẫu email. Thư gửi người dùng không chứa nội dung nhập từ ngoài, nên không cần chống chèn HTML;
@@ -16,6 +18,8 @@ public final class MailTemplates {
     private static final String IGNORE = "Nếu bạn không yêu cầu, hãy bỏ qua email này.";
     private static final String NOT_YOU = "Nếu không phải bạn, hãy mở app AmiMate và chọn “Quên mật khẩu” "
             + "để đặt lại mật khẩu ngay.";
+    private static final DateTimeFormatter VIETNAM_TIME = DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy")
+            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
 
     private MailTemplates() {}
 
@@ -71,11 +75,11 @@ public final class MailTemplates {
                 Robot: %d
                 Đoạn chat: %d
                 Tin nhắn: %d
-                Lúc: %s
+                Robot nói lúc: %s (giờ Việt Nam)
 
                 Robot đã nói:
                 %s
-                """.formatted(reason, agentId, chatId, messageId, at, content);
+                """.formatted(reason, agentId, chatId, messageId, VIETNAM_TIME.format(at), content);
         return new Mail("Báo cáo nội dung AmiMate: " + reason, text,
                 "<!DOCTYPE html><html lang=\"vi\"><body><p style=\"white-space:pre-wrap;font-family:Arial,sans-serif\">"
                         + HtmlUtils.htmlEscape(text, "UTF-8") + "</p></body></html>");

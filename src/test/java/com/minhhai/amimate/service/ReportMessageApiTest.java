@@ -29,7 +29,9 @@ class ReportMessageApiTest extends EraseApiTestBase {
 
     @Test
     void report_reaches_the_team_with_the_message_but_without_the_email_of_the_user() throws Exception {
-        jdbc.update("update chat_message set content = 'Câu <b>xấu</b>' where xiaozhi_message_id = ?", robotMessage);
+        jdbc.update("""
+                update chat_message set content = 'Câu <b>xấu</b>', created_at = '2026-10-25T18:12:51Z'
+                where xiaozhi_message_id = ?""", robotMessage);
         report(owner, 1, robotMessage, "HATE").andExpect(status().isNoContent());
 
         var mails = mailer.takeAll();
@@ -38,6 +40,7 @@ class ReportMessageApiTest extends EraseApiTestBase {
         var mail = mails.getFirst().mail();
         assertTrue(mail.text().contains("Câu <b>xấu</b>"), mail::text);
         assertTrue(mail.text().contains(String.valueOf(robotMessage)), mail::text);
+        assertTrue(mail.text().contains("Robot nói lúc: 01:12 ngày 26/10/2026 (giờ Việt Nam)"), mail::text);
         assertTrue(mail.html().contains("Câu &lt;b&gt;xấu&lt;/b&gt;"), mail::html);
         assertFalse(mail.text().contains(EMAIL), mail::text);
         assertEquals(0, xiaozhi.takeRequests());
