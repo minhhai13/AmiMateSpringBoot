@@ -1,0 +1,9 @@
+[Unit]
+Description=Sao lưu database AmiMate lúc 3 giờ sáng giờ Việt Nam
+
+[Timer]
+OnCalendar=*-*-* 20:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

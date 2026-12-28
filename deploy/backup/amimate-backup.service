@@ -1,0 +1,11 @@
+[Unit]
+Description=Sao lưu database AmiMate
+Wants=network-online.target
+After=network-online.target docker.service
+OnFailure=amimate-backup-alert.service
+
+[Service]
+Type=oneshot
+ExecStart=/home/ubuntu/amimate/backup/backup.sh
+TimeoutStartSec=15min
+Nice=10

@@ -1,0 +1,6 @@
+[Unit]
+Description=Báo sao lưu AmiMate bị lỗi
+
+[Service]
+Type=oneshot
+ExecStart=/home/ubuntu/amimate/backup/backup.sh alert

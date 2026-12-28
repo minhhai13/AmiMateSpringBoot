@@ -117,3 +117,35 @@ Dán token liền một dòng, không có khoảng trắng. Khi khởi động, 
 ```bash
 sudo docker compose logs --tail 50 backend
 ```
+
+## Sao lưu database
+
+Mỗi ngày 3 giờ sáng (giờ Việt Nam), server sao lưu database, mã hóa rồi cất ở `/var/backups/amimate`, giữ 7 ngày.
+Hỏng thì gửi email về `MAIL_USERNAME`. Cài lần đầu, chạy trong thư mục `amimate` trên server:
+
+```bash
+sudo chown -R root:root backup
+sudo cp backup/*.service backup/*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now amimate-backup.timer
+```
+
+Sao lưu ngay, ví dụ trước khi thay đổi lớn, rồi xem kết quả:
+
+```bash
+sudo systemctl start amimate-backup
+sudo journalctl -u amimate-backup -n 5 -o cat
+```
+
+Server chỉ có `backup-cert.pem` để khóa. Chìa mở là `~/.ssh/amimate-backup.key` trên máy của chủ dự án: mất chìa là mất
+mọi bản sao lưu. Khôi phục vào một database **trống**, sau khi chép file về máy:
+
+```bash
+openssl cms -decrypt -binary -inform DER -in <file>.dump.cms -inkey ~/.ssh/amimate-backup.key -out amimate.dump
+pg_restore --no-owner --exit-on-error -d "<địa chỉ database trống>" amimate.dump
+rm amimate.dump
+```
+
+Bản cũ có thể chứa tài khoản và chat đã bị xóa sau lúc sao lưu. Sau khi khôi phục phải xóa lại các phần đó.
+
+`backup.sh` dùng `pg_dump` 18. Khi Neon lên bản mới hơn, đổi `IMAGE` trong file này.
