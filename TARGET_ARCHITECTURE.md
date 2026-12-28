@@ -421,6 +421,7 @@ Tiền tố `/api/v1`, trừ `GET /health` nằm ở gốc. Lỗi trả theo `Pr
 | `GET /devices/{deviceId}/chats?before=&size=30` | JWT | Thay `GET /logs/sessions` |
 | `POST /devices/{deviceId}/sync?auto=false` | JWT | Thay `POST /logs/sync-xiaozhi`. `auto=true` khi app tự gọi, áp dụng giới hạn 5 phút |
 | `GET /devices/{deviceId}/chats/{chatId}/messages?before=&size=50` | JWT | Thay `GET /logs`. Nếu chat chưa tải nội dung thì tải từ Xiaozhi trước (mục 5.3) |
+| `POST /devices/{deviceId}/chats/{chatId}/messages/{messageId}/report` | JWT | Báo cáo một câu của robot qua email của dự án, không lưu DB |
 | `GET /health` | Không | Mới, không truy vấn DB |
 
 `before` là ID do Xiaozhi cấp. `size` tối đa 100.

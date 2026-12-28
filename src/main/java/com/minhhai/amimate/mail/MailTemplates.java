@@ -1,9 +1,13 @@
 package com.minhhai.amimate.mail;
 
 import com.minhhai.amimate.mail.Mailer.Mail;
+import org.springframework.web.util.HtmlUtils;
+
+import java.time.Instant;
 
 /**
- * Mọi mẫu email. Không chèn nội dung do người dùng nhập, nên không cần chống chèn HTML.
+ * Mọi mẫu email. Thư gửi người dùng không chứa nội dung nhập từ ngoài, nên không cần chống chèn HTML;
+ * riêng messageReport có lời của robot nên phải chống.
  * Không có ảnh hay đường link, để người dùng không quen bấm link trong thư.
  */
 public final class MailTemplates {
@@ -58,6 +62,23 @@ public final class MailTemplates {
                 "Tài khoản AmiMate dùng email này, cùng các cuộc trò chuyện và trí nhớ của robot, đã được xóa theo yêu cầu.",
                 null, "Robot vẫn có thể được liên kết lại bằng mã PIN trên hộp.",
                 "Nếu không phải bạn yêu cầu, hãy đổi mật khẩu email này, vì có thể người khác đã biết mật khẩu của bạn.");
+    }
+
+    /** Gửi cho nhóm. Chỉ có các mã để tra cứu, không có email của người báo cáo. */
+    public static Mail messageReport(String reason, long agentId, long chatId, long messageId, Instant at, String content) {
+        String text = """
+                Lý do: %s
+                Robot: %d
+                Đoạn chat: %d
+                Tin nhắn: %d
+                Lúc: %s
+
+                Robot đã nói:
+                %s
+                """.formatted(reason, agentId, chatId, messageId, at, content);
+        return new Mail("Báo cáo nội dung AmiMate: " + reason, text,
+                "<!DOCTYPE html><html lang=\"vi\"><body><p style=\"white-space:pre-wrap;font-family:Arial,sans-serif\">"
+                        + HtmlUtils.htmlEscape(text, "UTF-8") + "</p></body></html>");
     }
 
     private static Mail mail(String subject, String title, String intro, String code, String... notes) {

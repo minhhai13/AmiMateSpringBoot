@@ -44,4 +44,9 @@ public class FakeMailer implements Mailer {
     public synchronized void send(String to, Mail mail) {
         sent.add(new Sent(to, mail));
     }
+
+    @Override
+    public void sendToTeam(Mail mail) {
+        send("team", mail);
+    }
 }

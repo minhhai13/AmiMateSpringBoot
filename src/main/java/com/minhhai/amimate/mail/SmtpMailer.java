@@ -68,6 +68,11 @@ class SmtpMailer implements Mailer {
         }
     }
 
+    @Override
+    public void sendToTeam(Mail mail) {
+        send(from, mail);
+    }
+
     private synchronized boolean takeDailySlot() {
         if (remaining() <= 0) return false;
         sent.addLast(clock.instant());

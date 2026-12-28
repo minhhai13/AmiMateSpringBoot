@@ -56,6 +56,7 @@ Tiền tố `/api/v1`. Trừ nhóm `/auth` và provision, mọi API cần `Autho
 | `GET /devices/{deviceId}/chats?before=&size=` | Danh sách chat, mới nhất trước |
 | `POST /devices/{deviceId}/sync?auto=` | Lấy chat mới từ Xiaozhi, trả luôn trang đầu của danh sách |
 | `GET /devices/{deviceId}/chats/{chatId}/messages?before=&size=` | Tin nhắn, mới nhất trước |
+| `POST /devices/{deviceId}/chats/{chatId}/messages/{messageId}/report` | Báo cáo một câu của robot, gửi về hộp thư của dự án. `reason`: `HATE`, `SEXUAL`, `DANGEROUS`, `MISLEADING`, `OTHER`. Tối đa 10 lần mỗi ngày |
 
 `GET /health` nằm ngoài tiền tố, không cần đăng nhập và không chạm database.
 

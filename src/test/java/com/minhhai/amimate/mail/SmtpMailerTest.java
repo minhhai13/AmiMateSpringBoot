@@ -68,6 +68,14 @@ class SmtpMailerTest {
     }
 
     @Test
+    void team_mail_goes_to_the_project_mailbox() throws Exception {
+        mailer.sendToTeam(MailTemplates.passwordChanged());
+        waitForMails(1);
+        assertEquals("du.an@example.com",
+                outbox.sent.getFirst().getRecipients(Message.RecipientType.TO)[0].toString());
+    }
+
+    @Test
     void sends_text_and_html_in_vietnamese() throws Exception {
         mailer.send(TO, MailTemplates.registerCode("012345"));
         waitForMails(1);
