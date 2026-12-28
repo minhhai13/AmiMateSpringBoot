@@ -5,5 +5,18 @@
 	request_body {
 		max_size 64KB
 	}
-	reverse_proxy backend:8080
+	# Hai trang công khai Google Play yêu cầu, nằm trong thư mục web.
+	@pages path /privacy /delete-account
+	handle @pages {
+		root * /srv/web
+		rewrite * {path}.html
+		file_server
+	}
+	handle_path /web/assets/* {
+		root * /srv/web/assets
+		file_server
+	}
+	handle {
+		reverse_proxy backend:8080
+	}
 }
