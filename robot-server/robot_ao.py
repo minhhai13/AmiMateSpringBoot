@@ -3,6 +3,7 @@
 Cài một lần:  python3 -m venv venv && venv/bin/pip install av websockets
 Chạy:         venv/bin/python robot_ao.py https://<tên miền> <mac đã đăng ký> "Câu thứ nhất" "Câu thứ hai"
 
+Không ghi câu nào thì gõ từng câu lúc chạy, Enter để gửi, để trống rồi Enter để kết thúc.
 Máy Mac đọc câu bằng giọng tiếng Việt (Linh) rồi gửi đi như giọng nói qua micro. Mỗi lần chạy là một cuộc trò chuyện.
 """
 import asyncio
@@ -54,6 +55,17 @@ def speak(text):
     return [bytes(p) for p in packets + encoder.encode(None)]
 
 
+async def typed():
+    """Từng câu người dùng gõ, tới khi gõ dòng trống."""
+    while line := (await asyncio.to_thread(input, "\nBạn: ")).strip():
+        yield line
+
+
+async def each(lines):
+    for line in lines:
+        yield line
+
+
 async def talk(server, mac, lines, client=None, show=print, wake=None):
     """Nói lần lượt từng câu. Trả về [(câu robot nghe được, câu robot đáp, giây chờ tiếng đầu tiên)]."""
     url, headers = await asyncio.to_thread(check_in, server, mac, client)
@@ -71,7 +83,7 @@ async def talk(server, mac, lines, client=None, show=print, wake=None):
             async with asyncio.timeout(15):
                 while json.loads(await ws.recv()).get("state") != "stop":
                     pass
-        for line in lines:
+        async for line in lines if hasattr(lines, "__aiter__") else each(lines):
             packets = await asyncio.to_thread(speak, line)
             await listen("start", mode="manual")
             for packet in packets:
@@ -97,6 +109,11 @@ async def talk(server, mac, lines, client=None, show=print, wake=None):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4:
+    if len(sys.argv) < 3:
         sys.exit(__doc__)
-    asyncio.run(talk(sys.argv[1], sys.argv[2], sys.argv[3:]))
+    try:
+        asyncio.run(talk(sys.argv[1], sys.argv[2], sys.argv[3:] or typed()))
+    except websockets.ConnectionClosed:
+        print("Robot đã ngắt kết nối vì im lặng quá lâu. Chạy lại để nói cuộc mới.")
+    except (EOFError, KeyboardInterrupt):
+        print()
