@@ -16,6 +16,14 @@
 		root * /srv/web/assets
 		file_server
 	}
+	# Robot nói chuyện qua WebSocket. Còn /robot/ota/ đi vào Backend ở dưới.
+	handle /robot/ws {
+		reverse_proxy robot:8000
+	}
+	# Chỉ dành cho máy chủ robot, gọi trong mạng nội bộ.
+	handle /internal/* {
+		respond 404
+	}
 	handle {
 		reverse_proxy backend:8080
 	}

@@ -13,6 +13,13 @@ import java.util.Optional;
 public interface DeviceRepository extends JpaRepository<Device, Long> {
     boolean existsByAgentId(Long agentId);
 
+    boolean existsByMac(String mac);
+
+    /** Khóa dòng, để hai lần kết nối đầu tiên cùng lúc chỉ ghi được một mã firmware. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from Device d where d.mac = :mac")
+    Optional<Device> findByMacForUpdate(@Param("mac") String mac);
+
     Optional<Device> findByAgentIdAndOwner_Id(Long agentId, Long ownerId);
 
     /** Khóa dòng đến hết transaction, để claim và unclaim trên cùng robot chạy lần lượt. */

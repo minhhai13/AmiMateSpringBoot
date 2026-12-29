@@ -7,10 +7,13 @@ import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "device",
-        uniqueConstraints = @UniqueConstraint(name = "UQ_device_agent_id", columnNames = "agent_id"),
+        uniqueConstraints = {
+                @UniqueConstraint(name = "UQ_device_agent_id", columnNames = "agent_id"),
+                @UniqueConstraint(name = "UQ_device_mac", columnNames = "mac")},
         indexes = @Index(name = "IX_device_owner", columnList = "owner_id"))
 @Getter
 @Setter
@@ -22,9 +25,17 @@ public class Device {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** ID agent trên Xiaozhi. API và app gọi là deviceId. */
+    /** ID robot in cùng mã PIN. API và app gọi là deviceId. */
     @Column(name = "agent_id", nullable = false, updatable = false)
     private Long agentId;
+
+    /** Địa chỉ mạng của mạch robot, chữ thường; null khi chưa gắn mạch. */
+    @Column(name = "mac", length = 17)
+    private String mac;
+
+    /** Mã firmware tự sinh, ghi lại ở lần kết nối đầu; null khi chưa kết nối. */
+    @Column(name = "client_id")
+    private UUID clientId;
 
     @Column(name = "name", nullable = false, length = 100)
     private String name;

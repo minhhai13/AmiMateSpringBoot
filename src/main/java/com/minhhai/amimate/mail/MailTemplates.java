@@ -63,7 +63,7 @@ public final class MailTemplates {
 
     public static Mail accountDeleted() {
         return mail("Tài khoản AmiMate đã được xóa", "Tài khoản đã được xóa",
-                "Tài khoản AmiMate dùng email này, cùng các cuộc trò chuyện và trí nhớ của robot, đã được xóa theo yêu cầu.",
+                "Tài khoản AmiMate dùng email này, cùng các cuộc trò chuyện của robot, đã được xóa theo yêu cầu.",
                 null, "Robot vẫn có thể được liên kết lại bằng ID và mã PIN.",
                 "Nếu không phải bạn yêu cầu, hãy đổi mật khẩu email này, vì có thể người khác đã biết mật khẩu của bạn.");
     }

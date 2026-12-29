@@ -18,21 +18,21 @@ class ChatReadApiTest extends DeviceApiTestBase {
         claim(owner, PIN).andExpect(status().isOk());
     }
 
-    /** Chat 1..n đã tải đủ. */
+    /** Chat 1..n. */
     private void chats(int n) {
         jdbc.update("""
-                insert into chat_session(device_id, xiaozhi_chat_id, title, remote_created_at, message_count, downloaded)
-                select d.id, g, 'Chat ' || g, timestamptz '2026-10-25T08:12:56Z', 2, true
+                insert into chat_session(id, device_id, session_key, title, started_at, message_count)
+                select g, d.id, gen_random_uuid(), 'Chat ' || g, timestamptz '2026-10-25T08:12:56Z', 2
                 from device d, generate_series(1, ?) g where d.agent_id = ?""", n, AGENT);
     }
 
     /** Tin 1..n; số lẻ của người dùng, số chẵn của robot. */
     private void messages(long chatId, int n) {
         jdbc.update("""
-                insert into chat_message(session_id, xiaozhi_message_id, role, content, created_at)
-                select s.id, g, case when g % 2 = 1 then 'USER' else 'ASSISTANT' end, 'Tin ' || g,
+                insert into chat_message(id, session_id, role, content, created_at)
+                select g + (? - 1) * 1000, ?, case when g % 2 = 1 then 'USER' else 'ASSISTANT' end, 'Tin ' || g,
                        timestamptz '2026-10-25T08:12:50Z'
-                from chat_session s, generate_series(1, ?) g where s.xiaozhi_chat_id = ?""", n, chatId);
+                from generate_series(1, ?) g""", chatId, chatId, n);
     }
 
     private ResultActions read(long userId, String path) throws Exception {
@@ -47,14 +47,14 @@ class ChatReadApiTest extends DeviceApiTestBase {
         read(owner, AGENT + "/chats").andExpect(jsonPath("$.items.length()").value(30))
                 .andExpect(jsonPath("$.hasMore").value(false));
         jdbc.update("""
-                insert into chat_session(device_id, xiaozhi_chat_id, remote_created_at)
-                select id, 31, now() from device""");
+                insert into chat_session(id, device_id, session_key, started_at)
+                select 31, id, gen_random_uuid(), now() from device""");
         read(owner, AGENT + "/chats")
                 .andExpect(jsonPath("$.items.length()").value(30))
                 .andExpect(jsonPath("$.hasMore").value(true))
                 .andExpect(jsonPath("$.items[0].chatId").value(31))
                 .andExpect(jsonPath("$.items[0].title").isEmpty())
-                .andExpect(jsonPath("$.items[0].messageCount").isEmpty())
+                .andExpect(jsonPath("$.items[0].messageCount").value(0))
                 .andExpect(jsonPath("$.items[1].chatId").value(30))
                 .andExpect(jsonPath("$.items[1].title").value("Chat 30"))
                 .andExpect(jsonPath("$.items[1].occurredAt").value("2026-10-25T08:12:56Z"))

@@ -1,0 +1,2 @@
+{{base_prompt}}
+Luôn trả lời bằng {{language}}. Hôm nay là {{today_date}}.

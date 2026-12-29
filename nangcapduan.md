@@ -1,5 +1,7 @@
 # Nâng cấp dự án
 
+> **29/12/2026:** phần Xiaozhi trong tài liệu này không còn đúng. AmiMate giờ dùng máy chủ robot riêng, xem [ROBOT_SERVER_PLAN.md](ROBOT_SERVER_PLAN.md).
+
 **Cả 7 mục đã code xong ngày 24/12/2026, chưa đưa lên AWS.** Phần “Hiện tại” ở mỗi mục mô tả trước khi làm.
 
 Cách làm, thứ tự và tiến độ: [UPGRADE_IMPLEMENTATION_PLAN.md](UPGRADE_IMPLEMENTATION_PLAN.md).

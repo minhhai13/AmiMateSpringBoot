@@ -4,6 +4,7 @@ import com.minhhai.amimate.dto.request.ClaimDeviceRequest;
 import com.minhhai.amimate.dto.request.UnclaimDeviceRequest;
 import com.minhhai.amimate.dto.request.ProvisionDeviceRequest;
 import com.minhhai.amimate.dto.request.RenameDeviceRequest;
+import com.minhhai.amimate.dto.request.RobotHardwareRequest;
 import com.minhhai.amimate.dto.response.DeviceProvisionedResponse;
 import com.minhhai.amimate.dto.response.DeviceResponse;
 import com.minhhai.amimate.dto.response.EraseResponse;
@@ -33,12 +34,18 @@ public class DeviceController {
             @RequestHeader(value = "X-Admin-Secret", required = false) String secretHeader,
             @Valid @RequestBody ProvisionDeviceRequest req) {
 
-        if (!adminSecret.matches(secretHeader)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Sai Admin Secret. Từ chối truy cập!");
-        }
-
+        requireAdmin(secretHeader);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(deviceService.provision(req.agentId(), req.name()));
+                .body(deviceService.provision(req.agentId(), req.name(), req.macAddress()));
+    }
+
+    /** Gắn hoặc đổi mạch, và dùng lại khi bộ nhớ robot bị xóa trắng. */
+    @PutMapping("/{deviceId}/hardware")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setHardware(@RequestHeader(value = "X-Admin-Secret", required = false) String secretHeader,
+                            @PathVariable long deviceId, @Valid @RequestBody RobotHardwareRequest req) {
+        requireAdmin(secretHeader);
+        deviceService.setHardware(deviceId, req.macAddress());
     }
 
     @PostMapping("/claim")
@@ -68,4 +75,9 @@ public class DeviceController {
         return deviceService.listMine(userId);
     }
 
+    private void requireAdmin(String secretHeader) {
+        if (!adminSecret.matches(secretHeader)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Sai Admin Secret. Từ chối truy cập!");
+        }
+    }
 }

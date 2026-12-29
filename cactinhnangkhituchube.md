@@ -1,5 +1,7 @@
 # Các tính năng khi tự chủ Backend
 
+> **29/12/2026:** phần Xiaozhi trong tài liệu này không còn đúng. AmiMate giờ dùng máy chủ robot riêng, xem [ROBOT_SERVER_PLAN.md](ROBOT_SERVER_PLAN.md).
+
 Các việc chỉ làm khi AmiMate **tự xử lý hội thoại, không còn phụ thuộc Xiaozhi**, trước khi bán thương mại. Chưa triển khai mục nào.
 
 ## 1. Tự xử lý LLM ở Backend

@@ -1,5 +1,7 @@
 # Kế hoạch nâng cấp AmiMate
 
+> **29/12/2026:** phần Xiaozhi trong tài liệu này không còn đúng. AmiMate giờ dùng máy chủ robot riêng, xem [ROBOT_SERVER_PLAN.md](ROBOT_SERVER_PLAN.md).
+
 Trạng thái: **Product Owner đã duyệt ngày 24/12/2026. Cả hai phase đã code xong, chưa đưa lên AWS.** Product Owner muốn đưa lên một lần, xem mục Đưa lên AWS ở cuối.
 
 **Goal:** Làm đủ 7 mục trong [nangcapduan.md](nangcapduan.md): tài khoản an toàn có xác minh email, và người dùng tự xóa được dữ liệu của mình.

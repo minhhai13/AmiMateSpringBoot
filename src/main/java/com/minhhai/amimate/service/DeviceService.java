@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -34,40 +35,40 @@ public class DeviceService {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final PasswordGuard passwords;
-    private final HistoryEraser eraser;
     private final ChatStore store;
-    private final SyncState state;
     private final TransactionTemplate tx;
     private final Clock clock;
 
     DeviceService(DeviceRepository devices, UserRepository users, PasswordEncoder encoder,
-                         PasswordGuard passwords, HistoryEraser eraser, ChatStore store, SyncState state,
+                         PasswordGuard passwords, ChatStore store,
                          TransactionTemplate tx, Clock clock) {
         this.devices = devices;
         this.users = users;
         this.encoder = encoder;
         this.passwords = passwords;
-        this.eraser = eraser;
         this.store = store;
-        this.state = state;
         this.tx = tx;
         this.clock = clock;
     }
 
     /**
-     * Đăng ký robot đã được nạp firmware từ Xiaozhi. deviceId chính là agentId của Xiaozhi;
-     * PIN do BE sinh và chỉ trả về một lần để in lên hộp.
+     * Đăng ký robot mới. PIN do BE sinh và chỉ trả về một lần.
+     *
+     * @param mac null nếu chưa có mạch, gắn sau bằng {@link #setHardware}
      */
-    public DeviceProvisionedResponse provision(String agentId, String name) {
+    public DeviceProvisionedResponse provision(String agentId, String name, String mac) {
         long id = Long.parseLong(agentId);
         if (devices.existsByAgentId(id)) {
             throw alreadyProvisioned();
         }
+        String cleanMac = mac == null ? null : mac.toLowerCase(Locale.ROOT);
+        if (cleanMac != null && devices.existsByMac(cleanMac)) throw macTaken();
 
         String rawPin = String.format("%06d", RANDOM.nextInt(1_000_000));
 
         Device device = new Device();
         device.setAgentId(id);
+        device.setMac(cleanMac);
         device.setName(name != null && !name.isBlank() ? name : Device.DEFAULT_NAME);
         device.setPinHash(encoder.encode(rawPin));
         try {
@@ -77,6 +78,19 @@ public class DeviceService {
         }
 
         return new DeviceProvisionedResponse(device.getAgentId().toString(), device.getName(), rawPin);
+    }
+
+    /** Gắn robot với mạch thật. Mã firmware được ghi lại ở lần kết nối sau. */
+    public void setHardware(long agentId, String mac) {
+        try {
+            tx.executeWithoutResult(s -> {
+                Device device = devices.findByAgentIdForUpdate(agentId).orElseThrow(DeviceService::notFound);
+                device.setMac(mac.toLowerCase(Locale.ROOT));
+                device.setClientId(null);
+            });
+        } catch (DataIntegrityViolationException e) {
+            throw macTaken();
+        }
     }
 
     /**
@@ -124,36 +138,26 @@ public class DeviceService {
     public void unclaim(long userId, long agentId, String password) {
         requireOwned(userId, agentId);
         passwords.check(userId, password);
-        tx.executeWithoutResult(s -> {
-            Device device = lockOwned(userId, agentId);
-            // Đang xóa dở từ điện thoại khác: gỡ lúc này thì chat cũ còn lại, và chủ mới có thể bị xóa nhầm.
-            if (state.isErasing(device.getId())) throw HistoryEraser.busy();
-            release(device);
-        });
+        tx.executeWithoutResult(s -> release(lockOwned(userId, agentId)));
     }
 
-    /** Như trên, nhưng xóa vĩnh viễn chat và trí nhớ. Chưa xóa xong thì robot vẫn thuộc về chủ hiện tại. */
+    /** Như trên, nhưng xóa vĩnh viễn chat. */
     public EraseResponse eraseAndUnclaim(long userId, long agentId, String password) {
-        var robot = new HistoryEraser.Robot(requireOwned(userId, agentId).getId(), agentId);
+        requireOwned(userId, agentId);
         passwords.check(userId, password);
-        return eraser.eraseAll(List.of(robot), () -> requireStillOwned(userId, agentId),
-                () -> tx.executeWithoutResult(s -> {
-                    Device device = lockOwned(userId, agentId);
-                    store.deleteHistory(device.getId());
-                    device.setName(Device.DEFAULT_NAME);   // tên do chủ cũ đặt cũng là dữ liệu của họ
-                    release(device);
-                }));
+        tx.executeWithoutResult(s -> eraseAndRelease(lockOwned(userId, agentId)));
+        return new EraseResponse(true, 0);
     }
 
-    /**
-     * Gọi khi đang giữ robot để xóa. Khóa dòng để chờ một lần gỡ đang làm dở; sau đó mọi lần gỡ khác đều thấy
-     * robot đang bị giữ, nên chủ không đổi được cho đến khi xóa xong.
-     */
-    void requireStillOwned(long userId, long agentId) {
-        tx.executeWithoutResult(s -> lockOwned(userId, agentId));
+    /** Gọi trong transaction, sau khi đã khóa robot. */
+    void eraseAndRelease(Device device) {
+        store.deleteHistory(device.getId());
+        device.setName(Device.DEFAULT_NAME);   // tên do chủ cũ đặt cũng là dữ liệu của họ
+        release(device);
     }
 
-    private Device lockOwned(long userId, long agentId) {
+    /** Khóa dòng robot đến hết transaction của người gọi, để câu robot đang gửi phải chờ. */
+    Device lockOwned(long userId, long agentId) {
         return devices.findByAgentIdForUpdate(agentId)
                 .filter(d -> d.getOwner() != null && d.getOwner().getId() == userId)
                 .orElseThrow(DeviceService::notFound);
@@ -194,6 +198,10 @@ public class DeviceService {
 
     private static ApiException notFound() {
         return new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy thiết bị hoặc bạn không có quyền truy cập");
+    }
+
+    private static ApiException macTaken() {
+        return new ApiException(HttpStatus.CONFLICT, "MAC này đã được gắn với robot khác");
     }
 
     private static ApiException alreadyProvisioned() {

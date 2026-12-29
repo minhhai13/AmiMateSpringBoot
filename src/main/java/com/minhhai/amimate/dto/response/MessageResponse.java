@@ -6,6 +6,6 @@ import java.time.Instant;
 
 public record MessageResponse(long messageId, String role, String content, Instant createdAt) {
     public static MessageResponse from(ChatMessage m) {
-        return new MessageResponse(m.getXiaozhiMessageId(), m.getRole().name(), m.getContent(), m.getCreatedAt());
+        return new MessageResponse(m.getId(), m.getRole().name(), m.getContent(), m.getCreatedAt());
     }
 }

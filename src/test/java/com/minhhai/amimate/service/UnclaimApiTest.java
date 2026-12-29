@@ -38,8 +38,8 @@ class UnclaimApiTest extends DeviceApiTestBase {
     @Test
     void unclaim_clears_owner_and_keeps_pin_and_chats() throws Exception {
         jdbc.update("""
-                insert into chat_session(device_id, xiaozhi_chat_id, remote_created_at)
-                select id, 89508199, now() from device""");
+                insert into chat_session(device_id, session_key, started_at)
+                select id, gen_random_uuid(), now() from device""");
         Object pinHash = device().get("pin_hash");
 
         unclaim(owner, PASSWORD).andExpect(status().isNoContent());

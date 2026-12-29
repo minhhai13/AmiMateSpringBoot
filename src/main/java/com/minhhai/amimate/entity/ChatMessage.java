@@ -8,13 +8,12 @@ import lombok.Setter;
 import java.time.Instant;
 
 @Entity
-@Table(name = "chat_message",
-        uniqueConstraints = @UniqueConstraint(name = "UQ_chat_message_session_message",
-                columnNames = {"session_id", "xiaozhi_message_id"}))
+@Table(name = "chat_message", indexes = @Index(name = "IX_chat_message_session", columnList = "session_id, id"))
 @Getter
 @Setter
 @NoArgsConstructor
 public class ChatMessage {
+    /** API và app gọi là messageId. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -22,9 +21,6 @@ public class ChatMessage {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "session_id", nullable = false, updatable = false)
     private ChatSession session;
-
-    @Column(name = "xiaozhi_message_id", nullable = false, updatable = false)
-    private Long xiaozhiMessageId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)

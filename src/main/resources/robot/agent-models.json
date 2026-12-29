@@ -1,0 +1,36 @@
+{
+  "selected_module": {
+    "LLM": "LLM",
+    "TTS": "TTS",
+    "Memory": "nomem",
+    "Intent": "nointent"
+  },
+  "LLM": {
+    "LLM": {
+      "type": "openai_llm",
+      "base_url": "https://api.openai.com/v1",
+      "model_name": "gpt-6-luna",
+      "reasoning_effort": "none"
+    }
+  },
+  "TTS": {
+    "TTS": {
+      "type": "google",
+      "voice": "vi-VN-Neural2-A",
+      "language": "tiếng Việt",
+      "output_dir": "tmp/"
+    }
+  },
+  "Memory": {
+    "nomem": {
+      "type": "nomem"
+    }
+  },
+  "Intent": {
+    "nointent": {
+      "type": "nointent"
+    }
+  },
+  "chat_history_conf": 1,
+  "device_max_output_size": "0"
+}

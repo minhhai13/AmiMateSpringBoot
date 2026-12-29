@@ -36,7 +36,7 @@ public class ReportService {
 
     public void report(long userId, long agentId, long chatId, long messageId, Reason reason) {
         long sessionId = query.requireChat(userId, agentId, chatId).getId();
-        var message = messages.findBySession_IdAndXiaozhiMessageId(sessionId, messageId).orElseThrow(() ->
+        var message = messages.findBySession_IdAndId(sessionId, messageId).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tin nhắn này"));
         if (message.getRole() != MessageRole.ASSISTANT) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Chỉ báo cáo được tin nhắn của robot");

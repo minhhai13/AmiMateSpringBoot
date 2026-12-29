@@ -11,7 +11,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-/** Đọc chat từ DB, không bao giờ gọi Xiaozhi. Mọi hàm đều kiểm tra người dùng → robot → chat. */
+/** Đọc chat. Mọi hàm đều kiểm tra người dùng → robot → chat. */
 @Service
 public class ChatQueryService {
     private final DeviceService devices;
@@ -26,14 +26,14 @@ public class ChatQueryService {
 
     public CursorPage<ChatResponse> chats(long userId, long agentId, Long before, int size) {
         long deviceId = devices.requireOwned(userId, agentId).getId();
-        var rows = sessions.findByDevice_IdAndXiaozhiChatIdLessThanOrderByXiaozhiChatIdDesc(
+        var rows = sessions.findByDevice_IdAndIdLessThanOrderByIdDesc(
                 deviceId, orNewest(before), Limit.of(size + 1));
         return CursorPage.of(rows, size, ChatResponse::from);
     }
 
     public CursorPage<MessageResponse> messages(long userId, long agentId, long chatId, Long before, int size) {
         long sessionId = requireChat(userId, agentId, chatId).getId();
-        var rows = messages.findBySession_IdAndXiaozhiMessageIdLessThanOrderByXiaozhiMessageIdDesc(
+        var rows = messages.findBySession_IdAndIdLessThanOrderByIdDesc(
                 sessionId, orNewest(before), Limit.of(size + 1));
         return CursorPage.of(rows, size, MessageResponse::from);
     }

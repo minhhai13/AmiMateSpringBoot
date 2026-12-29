@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!overlay
+!patch.py
+!entrypoint.py
+!prompt.txt
+!NOTICE
+!LICENSE.xiaozhi-esp32-server
+**/__pycache__

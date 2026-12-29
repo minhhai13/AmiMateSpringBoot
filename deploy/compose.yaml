@@ -1,5 +1,5 @@
 # Chạy trên server: docker compose up -d
-# Cần hai file cạnh file này, theo mẫu: .env (tên miền) và backend.env (bí mật).
+# Cần ba file cạnh file này, theo mẫu: .env (tên miền), backend.env và robot.env (bí mật).
 # Cần Docker Compose 2.30 trở lên. Image được build ở máy khác rồi chuyển lên.
 x-logging: &logging
   driver: json-file
@@ -23,6 +23,30 @@ services:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 5s
+      start_period: 90s
+      retries: 3
+
+  # Không phần nào phụ thuộc robot: robot hỏng thì app vẫn chạy.
+  robot:
+    image: ${ROBOT_IMAGE:-amimate-robot:latest}
+    env_file:
+      - path: robot.env
+        format: raw
+    expose: ["8000"]
+    # Giọng nói và cấu hình chỉ nằm trong RAM, tắt là mất.
+    tmpfs:
+      - /opt/server/data:uid=10001,mode=0700,size=1m
+      - /opt/server/tmp:uid=10001,mode=0700,size=48m
+    depends_on:
+      backend:
+        condition: service_healthy
+    mem_limit: 400m
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/', timeout=4)"]
+      interval: 60s
+      timeout: 10s
       start_period: 90s
       retries: 3
 

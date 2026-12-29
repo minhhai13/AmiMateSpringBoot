@@ -8,8 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
-    List<ChatMessage> findBySession_IdAndXiaozhiMessageIdLessThanOrderByXiaozhiMessageIdDesc(
-            Long sessionId, Long before, Limit limit);
+    List<ChatMessage> findBySession_IdAndIdLessThanOrderByIdDesc(Long sessionId, Long before, Limit limit);
 
-    Optional<ChatMessage> findBySession_IdAndXiaozhiMessageId(Long sessionId, Long messageId);
+    Optional<ChatMessage> findBySession_IdAndId(Long sessionId, Long messageId);
 }

@@ -1,5 +1,7 @@
 # Kế hoạch triển khai AmiMate
 
+> **29/12/2026:** phần Xiaozhi trong tài liệu này không còn đúng. AmiMate giờ dùng máy chủ robot riêng, xem [ROBOT_SERVER_PLAN.md](ROBOT_SERVER_PLAN.md).
+
 Trạng thái: **Product Owner đã duyệt ngày 23/12/2026**, đang thực hiện. Chưa đụng Neon, Render hay AWS.
 
 **Goal:** Xây lại phần robot, chat và đồng bộ của Backend cùng app theo thiết kế đã chốt, chạy đủ test trên PostgreSQL thật, sẵn sàng đưa lên AWS.

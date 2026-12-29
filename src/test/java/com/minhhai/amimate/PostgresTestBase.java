@@ -3,7 +3,6 @@ package com.minhhai.amimate;
 import com.minhhai.amimate.security.AttemptLimiter;
 import com.minhhai.amimate.security.JwtService;
 import com.minhhai.amimate.support.FakeMailer;
-import com.minhhai.amimate.support.FakeXiaozhi;
 import com.minhhai.amimate.support.MutableClock;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,12 +45,6 @@ public abstract class PostgresTestBase {
 
         @Bean
         @Primary
-        FakeXiaozhi fakeXiaozhi(MutableClock clock) {
-            return new FakeXiaozhi(clock);
-        }
-
-        @Bean
-        @Primary
         FakeMailer fakeMailer() {
             return new FakeMailer();
         }
@@ -60,7 +53,6 @@ public abstract class PostgresTestBase {
     @Autowired protected MockMvc mvc;
     @Autowired protected JdbcTemplate jdbc;
     @Autowired protected MutableClock clock;
-    @Autowired protected FakeXiaozhi xiaozhi;
     @Autowired protected FakeMailer mailer;
     @Autowired protected JwtService jwtService;
     @Autowired private AttemptLimiter limiter;
@@ -74,12 +66,10 @@ public abstract class PostgresTestBase {
     @BeforeEach
     protected void clearDb() {
         clock.reset();
-        xiaozhi.reset();
         mailer.reset();
         limiter.clearAll();
         String tables = String.join(", ", jdbc.queryForList(
                 "select quote_ident(tablename) from pg_tables where schemaname = 'public'", String.class));
-        // Không đặt lại ID: giới hạn đồng bộ nằm trong RAM theo ID, dùng lại ID sẽ lẫn giữa các test.
         jdbc.execute("truncate table " + tables + " cascade");
     }
 }

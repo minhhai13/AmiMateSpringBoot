@@ -1,5 +1,7 @@
 # Kế hoạch cải thiện AmiMate (bản nháp)
 
+> **29/12/2026:** phần Xiaozhi trong tài liệu này không còn đúng. AmiMate giờ dùng máy chủ robot riêng, xem [ROBOT_SERVER_PLAN.md](ROBOT_SERVER_PLAN.md).
+
 Trạng thái: **chờ Product Owner duyệt, chưa triển khai mục nào.** Mã vấn đề (A1, B1…) tham chiếu [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md).
 
 ## 1. Nguyên tắc

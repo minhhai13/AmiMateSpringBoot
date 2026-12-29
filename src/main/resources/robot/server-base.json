@@ -1,0 +1,66 @@
+{
+  "log": {
+    "log_format": "{time:YYYY-MM-DD HH:mm:ss} {level} {extra[tag]}",
+    "log_format_file": "{level}",
+    "log_level": "INFO",
+    "log_dir": "tmp",
+    "log_file": "server.log",
+    "data_dir": "data"
+  },
+  "delete_audio": true,
+  "close_connection_no_voice_time": 120,
+  "tts_timeout": 15,
+  "tool_call_timeout": 30,
+  "xiaozhi": {
+    "type": "hello",
+    "version": 1,
+    "transport": "websocket",
+    "audio_params": {
+      "format": "opus",
+      "sample_rate": 24000,
+      "channels": 1,
+      "frame_duration": 60
+    }
+  },
+  "enable_stop_tts_notify": false,
+  "stop_tts_notify_voice": "config/assets/tts_notify.mp3",
+  "enable_websocket_ping": false,
+  "tts_audio_send_delay": 0,
+  "exit_commands": [
+    "tạm biệt"
+  ],
+  "wakeup_words": [
+    "你好小智"
+  ],
+  "enable_greeting": false,
+  "enable_wakeup_words_response_cache": false,
+  "plugins": {},
+  "end_prompt": {
+    "enable": false
+  },
+  "system_error_response": "Mình đang hơi bận, bạn thử lại sau nhé.",
+  "server": {
+    "auth": {
+      "enabled": true
+    }
+  },
+  "selected_module": {
+    "VAD": "SileroVAD",
+    "ASR": "ASR"
+  },
+  "VAD": {
+    "SileroVAD": {
+      "type": "silero",
+      "threshold": 0.5,
+      "threshold_low": 0.3,
+      "model_dir": "models/snakers4_silero-vad",
+      "min_silence_duration_ms": 200
+    }
+  },
+  "ASR": {
+    "ASR": {
+      "type": "google",
+      "output_dir": "tmp/"
+    }
+  }
+}

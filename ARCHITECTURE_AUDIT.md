@@ -1,5 +1,7 @@
 # Báo cáo audit kiến trúc AmiMate
 
+> **29/12/2026:** phần Xiaozhi trong tài liệu này không còn đúng. AmiMate giờ dùng máy chủ robot riêng, xem [ROBOT_SERVER_PLAN.md](ROBOT_SERVER_PLAN.md).
+
 Ngày audit: 23/12/2026. Phạm vi: `AmiMateBE` (Spring Boot) và `amimateFE` (Flutter), gồm cả thay đổi chưa commit.
 
 ## 1. Kết luận

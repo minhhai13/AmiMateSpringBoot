@@ -35,3 +35,6 @@ build/
 # env
 .env
 backend.env
+robot.env
+
+.DS_Store

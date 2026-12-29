@@ -1,5 +1,7 @@
 # Kiến trúc đích AmiMate
 
+> **29/12/2026:** phần Xiaozhi trong tài liệu này không còn đúng. AmiMate giờ dùng máy chủ robot riêng, xem [ROBOT_SERVER_PLAN.md](ROBOT_SERVER_PLAN.md).
+
 Ngày: 23/12/2026. Trạng thái: **Product Owner đã duyệt.** Đang triển khai trên nhánh `rebuild`; tiến độ xem [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md). Chưa đụng database Neon.
 
 Tài liệu này dựa trên [ARCHITECTURE_AUDIT.md](ARCHITECTURE_AUDIT.md) và các quyết định đã chốt. Chỗ nào khác với [REFACTORING_PLAN.md](REFACTORING_PLAN.md) thì theo tài liệu này; các điểm khác được liệt kê ở mục 14.

@@ -16,15 +16,15 @@ class SchemaTest extends PostgresTestBase {
     }
 
     @Test
-    void only_the_four_planned_tables_exist() {
-        assertEquals(Set.of("app_user", "email_code", "device", "chat_session", "chat_message"),
+    void only_the_planned_tables_exist() {
+        assertEquals(Set.of("app_user", "email_code", "device", "chat_session", "chat_message", "erased_session"),
                 strings("select tablename from pg_tables where schemaname = 'public'"));
     }
 
     @Test
     void every_time_column_is_timestamptz() {
         assertEquals(Set.of("app_user.created_at", "app_user.password_locked_until", "email_code.expires_at", "device.claimed_at", "device.pin_locked_until", "device.created_at",
-                        "chat_session.remote_created_at", "chat_message.created_at"),
+                        "chat_session.started_at", "chat_message.created_at", "erased_session.erased_at"),
                 strings("""
                         select table_name || '.' || column_name from information_schema.columns
                         where table_schema = 'public' and data_type = 'timestamp with time zone'"""));
@@ -35,13 +35,18 @@ class SchemaTest extends PostgresTestBase {
 
     @Test
     void unique_constraints_exist() {
-        // Thứ tự cột quan trọng: index của ràng buộc còn dùng để đọc danh sách chat và tin nhắn.
         assertEquals(Set.of("app_user UNIQUE (email)", "email_code UNIQUE (email, purpose)", "device UNIQUE (agent_id)",
-                        "chat_session UNIQUE (device_id, xiaozhi_chat_id)",
-                        "chat_message UNIQUE (session_id, xiaozhi_message_id)"),
+                        "device UNIQUE (mac)", "chat_session UNIQUE (session_key)"),
                 strings("""
                         select conrelid::regclass::text || ' ' || pg_get_constraintdef(oid) from pg_constraint
                         where contype = 'u' and connamespace = 'public'::regnamespace"""));
+    }
+
+    @Test
+    void lists_are_read_by_index() {
+        assertEquals(Set.of("(device_id, id)", "(session_id, id)"), strings("""
+                select substring(indexdef from '\\(.*\\)') from pg_indexes
+                where indexname in ('ix_chat_session_device', 'ix_chat_message_session')"""));
     }
 
     @Test
@@ -67,7 +72,7 @@ class SchemaTest extends PostgresTestBase {
     @Test
     void only_the_planned_columns_may_be_null() {
         assertEquals(Set.of("app_user.password_locked_until", "device.owner_id", "device.claimed_at", "device.pin_locked_until",
-                        "chat_session.title", "chat_session.message_count", "chat_session.remote_msg_count"),
+                        "device.mac", "device.client_id", "chat_session.title"),
                 strings("""
                         select table_name || '.' || column_name from information_schema.columns
                         where table_schema = 'public' and is_nullable = 'YES'"""));

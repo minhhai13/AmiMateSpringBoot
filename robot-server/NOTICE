@@ -1,0 +1,4 @@
+Máy chủ robot của AmiMate dựa trên xiaozhi-esp32-server
+https://github.com/xinnan-tech/xiaozhi-esp32-server
+commit d5099bff97f99ff80b07412e91b73c912b553294, giấy phép MIT (LICENSE.xiaozhi-esp32-server).
+Thay đổi của AmiMate nằm trong patch.py và overlay/.

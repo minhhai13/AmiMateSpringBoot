@@ -15,6 +15,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -107,5 +108,48 @@ class ProvisionApiTest extends PostgresTestBase {
         }
         mvc.perform(get("/api/v1/devices").header("Authorization", bearer(mine)))
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    private ResultActions provisionWithMac(String agentId, String mac) throws Exception {
+        return mvc.perform(post("/api/v1/devices/provision").contentType(MediaType.APPLICATION_JSON)
+                .header("X-Admin-Secret", ADMIN_SECRET)
+                .content("{\"agentId\":\"%s\",\"macAddress\":\"%s\"}".formatted(agentId, mac)));
+    }
+
+    private ResultActions setHardware(String agentId, String mac, String secret) throws Exception {
+        var request = put("/api/v1/devices/{id}/hardware", agentId).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"macAddress\":\"%s\"}".formatted(mac));
+        if (secret != null) request.header("X-Admin-Secret", secret);
+        return mvc.perform(request);
+    }
+
+    @Test
+    void mac_is_stored_in_lower_case_and_must_be_unique() throws Exception {
+        provisionWithMac("1", "AA:BB:CC:DD:EE:01").andExpect(status().isCreated());
+        assertEquals("aa:bb:cc:dd:ee:01", jdbc.queryForObject("select mac from device", String.class));
+        provisionWithMac("2", "aa:bb:cc:dd:ee:01").andExpect(status().isConflict());
+        provisionWithMac("3", "aabbccddee01").andExpect(status().isBadRequest());
+        provision("4", ADMIN_SECRET).andExpect(status().isCreated());
+        setHardware("4", "aa:bb:cc:dd:ee:01", ADMIN_SECRET).andExpect(status().isConflict());
+    }
+
+    @Test
+    void changing_mac_clears_client_id() throws Exception {
+        provisionWithMac("1", "aa:bb:cc:dd:ee:01");
+        jdbc.update("update device set client_id = gen_random_uuid()");
+        setHardware("1", "AA:BB:CC:DD:EE:01", ADMIN_SECRET).andExpect(status().isNoContent());
+        var row = jdbc.queryForMap("select mac, client_id from device");
+        assertEquals("aa:bb:cc:dd:ee:01", row.get("mac"));
+        assertNull(row.get("client_id"));
+    }
+
+    @Test
+    void hardware_needs_admin_secret_and_a_known_robot() throws Exception {
+        provision("1", ADMIN_SECRET);
+        setHardware("1", "aa:bb:cc:dd:ee:01", null).andExpect(status().isForbidden());
+        setHardware("1", "aa:bb:cc:dd:ee:01", ADMIN_SECRET + "x").andExpect(status().isForbidden());
+        setHardware("9", "aa:bb:cc:dd:ee:01", ADMIN_SECRET).andExpect(status().isNotFound());
+        setHardware("1", "abc", ADMIN_SECRET).andExpect(status().isBadRequest());
+        assertNull(jdbc.queryForObject("select mac from device", String.class));
     }
 }
